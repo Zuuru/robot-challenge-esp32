@@ -247,8 +247,8 @@ static bool hitungObserver7Zona(const float g[3], unsigned long now) {
     unsigned long durSisi = now - tZonaMulai;
     bool isKiri = (zonaGaris == ZONA_SENSOR_A);
 
-    // Jika sensor luar tersapu pekat & cepat (<120ms) -> tikungan tajam keluar sensor luar!
-    if (peakGelapSisi >= 0.62f && durSisi < 120) {
+    // Jika sensor luar tersapu pekat & cepat (<130ms) -> tikungan tajam keluar sensor luar!
+    if (peakGelapSisi >= 0.55f && durSisi < 130) {
       zonaGaris       = isKiri ? ZONA_LEPAS_KIRI : ZONA_LEPAS_KANAN;
       dariSisiKeCelah = false;
     } else {
@@ -369,12 +369,12 @@ void prosesIkutiGaris(unsigned long now) {
   }
   hitamPenuhSejak = 0;
 
-  // 5. Cek Titik FINISH (Garis habis setelah 2 kotak & 2x obstacle selesai, bukan sedang tikung tajam)
+  // 5. Cek Titik FINISH (HANYA setelah 2 kotak & 2x obstacle selesai, dari posisi lurus/tengah)
+  bool dariLurusTengah = (zonaGaris == ZONA_TENGAH_B || zonaGaris == ZONA_CELAH_AB || zonaGaris == ZONA_CELAH_BC);
   if (semuaPutih && stopDiFinish && hitCount >= 2 && obstaclePassCount >= 2 &&
-      (now - tSelesaiAvoid > 500) && !sedangTikungTajam) {
+      (now - tSelesaiAvoid > 800) && !sedangTikungTajam && dariLurusTengah) {
     if (finishPutihSejak == 0) finishPutihSejak = now;
-    // Tunggu 220ms (~4.5 cm) agar celah buta 1.5 cm tidak salah dikira garis Finish
-    if (now - finishPutihSejak >= 220) {
+    if (now - finishPutihSejak >= 260) {
       remR();
       delay(80);
       stopR();
@@ -461,25 +461,77 @@ void prosesIkutiGaris(unsigned long now) {
   terapkan(keluaran);
 }
 
+// ============================================================================
+//     ECO PULSE-AND-COAST SEARCH: HEMAT BATERAI & ANTI-MACET TANPA AUTO-STOP
+// ============================================================================
 void prosesCariGaris(unsigned long now, unsigned long elapsed) {
-  subStatusGaris = "CARI ";
-  statusLabelUI  = "CARI GARIS HILANG";
-  if (garisTerlihat()) {
+  // Pantau 3 sensor secara kontinu (baik saat denyut ON maupun meluncur 0 PWM OFF!)
+  float g[3];
+  bacaGelap(g);
+  if ((g[0] + g[1] + g[2]) > SUM_ADA) {
     pindahState(ST_IKUTI_GARIS, now);
-    if (REM_MS > 0) { remSampai = now + (unsigned long)(REM_MS * 70 / 100); remR(); }
+    // Sinkronkan zona awal ke sensor yang pertama kali menemukan garis kembali
+    if (g[0] >= SISI_ON && g[1] < TENGAH_ADA) {
+      zonaGaris    = ZONA_SENSOR_A;
+      arahTerakhir = -1;
+    } else if (g[2] >= SISI_ON && g[1] < TENGAH_ADA) {
+      zonaGaris    = ZONA_SENSOR_C;
+      arahTerakhir = +1;
+    } else {
+      zonaGaris = ZONA_TENGAH_B;
+    }
+    if (REM_MS > 0) {
+      remSampai = now + max(35UL, (unsigned long)(REM_MS * 55 / 100));
+      remR();
+    }
+    setLastMsg("Jalur ditemukan kembali! Melanjutkan navigasi.");
     return;
   }
-  int base = (int)(SPEED_MAJU * POWER_CARI);
-  int vK   = (int)(base * TRIM_KIRI);
-  int vR   = (int)(base * TRIM_KANAN);
-  int arah = (arahTerakhir == 0) ? 1 : arahTerakhir;
-  if (elapsed < (unsigned long)HILANG_MAKS_MS) {
-    if (arah > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
-  } else if (elapsed < (unsigned long)(3 * HILANG_MAKS_MS)) {
-    if (arah > 0) setMotor(-vK, vR); else setMotor(vK, -vR);
+
+  // Arah utama pencarian mengikuti memori posisi garis terakhir yang terlihat
+  int arahUtama = (arahTerakhir != 0) ? arahTerakhir : ((arahDriftTerakhir != 0) ? arahDriftTerakhir : 1);
+
+  // Siklus Pulse-and-Coast: CARI_ON_MS ON + CARI_OFF_DEKAT / CARI_OFF_HEMAT OFF
+  unsigned long offMs    = (elapsed < 6800UL) ? CARI_OFF_DEKAT : CARI_OFF_HEMAT;
+  unsigned long periodMs = CARI_ON_MS + offMs;
+  bool          pulseOn  = ((elapsed % periodMs) < CARI_ON_MS);
+
+  unsigned long cyc = elapsed % 6800UL;
+  if (cyc < 2400UL) {
+    subStatusGaris = "CARI1";
+    statusLabelUI  = (arahUtama < 0) ? "CARI JALUR (KIRI)" : "CARI JALUR (KANAN)";
+  } else if (cyc < 5400UL) {
+    subStatusGaris = "CARI2";
+    statusLabelUI  = "SAPU BALIK HEMAT";
+  } else if (cyc < 6200UL) {
+    subStatusGaris = "CARI3";
+    statusLabelUI  = "LURUSKAN ARAH";
   } else {
+    subStatusGaris = "MAJU~";
+    statusLabelUI  = "MAJU CARI JALUR";
+  }
+
+  // Fase meluncur bebas arus (0 PWM = hemat baterai & cegah motor panas)
+  if (!pulseOn) {
     stopR();
-    robotAktif = false;
-    setLastMsg("Garis hilang terlalu lama -> STOP pengaman.");
+    return;
+  }
+
+  // Fase denyut bertenaga (mendapat Kick-Start dari setMotor saat mulai dari diam)
+  int vK = max((int)ceilf(minPwmKiri())  + 8, (int)(PWM_CARI_PULSE * TRIM_KIRI));
+  int vR = max((int)ceilf(minPwmKanan()) + 8, (int)(PWM_CARI_PULSE * TRIM_KANAN));
+
+  if (cyc < 2400UL) {
+    // Tahap 1 (0 - 2.4 dtk): Sapu ke arah garis terakhir terlihat
+    if (arahUtama > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
+  } else if (cyc < 5400UL) {
+    // Tahap 2 (2.4 - 5.4 dtk): Sapu balik cek sisi seberang (tikungan S)
+    if (arahUtama > 0) setMotor(-vK, vR); else setMotor(vK, -vR);
+  } else if (cyc < 6200UL) {
+    // Tahap 3A (5.4 - 6.2 dtk): Kembalikan hadap bodi ke arah koridor utama
+    if (arahUtama > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
+  } else {
+    // Tahap 3B (6.2 - 6.8 dtk): Maju tipis berdenyut menyusuri jalur terakhir, lalu ulangi siklus!
+    setMotor(vK, vR);
   }
 }

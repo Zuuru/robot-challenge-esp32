@@ -41,14 +41,17 @@
 #define POS_OUT_R_CM     (+3.75f)  // Di luar tepi kanan sensor c (tikungan tajam)
 #define SKALA_NORM_CM    ( 3.00f)  // Normalisasi posCm -> error [-1.3 .. +1.3]
 
-// ---------- Parameter Mesin Line Follower 7-Zona + Counter-Steer PD ----------
+// ---------- Parameter Mesin Line Follower 7-Zona + Counter-Steer PD (Hybrid v44) ----------
 #define SPEED_MAJU       255
-#define POWER_DEFAULT    0.30f
-#define PWM_MIN_GERAK    50
+#define POWER_DEFAULT    0.36f
+#define PWM_MIN_GERAK    58        // Anti-stall lembut saat baterai lemah
+#define PWM_KICK_START   92        // Pulsa pemecah gesekan statis awal (hanya dari diam)
+#define KICK_START_MS    20
+#define REV_DEADTIME_MS  10        // Jeda aman H-Bridge sebelum membalik polaritas motor
 #define BALANS_DEFAULT   0.05f
 
-#define KP_DEFAULT       0.60f     // Proporsional lembut untuk bentang lebar 7 cm
-#define KD_DEFAULT       1.05f     // Counter-steer kuat pelurus sudut bodi saat masuk tengah
+#define KP_DEFAULT       0.55f     // Proporsional lembut untuk bentang lebar 7 cm
+#define KD_DEFAULT       0.75f     // Counter-steer seimbang pelurus sudut bodi saat masuk tengah
 #define EF_DEFAULT       0.55f     // Filter penghalus posisi zona
 #define DF_DEFAULT       0.45f     // Filter penghalus komponen derivatif
 #define BT_DEFAULT       0.55f     // Linearitas kurva kemudi
@@ -78,6 +81,12 @@
 #define REM_TENGAH       0.18f
 #define TIKUN_MAKS_MS    1500
 
+// Pencarian Jalur Terakhir Hemat Baterai (Pulse-and-Coast tanpa Auto-Stop)
+#define PWM_CARI_PULSE   88        // Torsi denyut di atas gesekan baterai lemah
+#define CARI_ON_MS       85        // Denyut aktif motor (ms)
+#define CARI_OFF_DEKAT   115       // Meluncur bebas arus 0 PWM tahap awal (~42% duty)
+#define CARI_OFF_HEMAT   165       // Meluncur bebas arus 0 PWM tahap lanjut (~34% duty)
+
 // Ambang Deteksi Gelap (Deadband 14% untuk menangkap tepi analog garis 2 cm lebih dini)
 #define SUM_ADA          0.12f
 #define GELAP_PENUH      0.58f
@@ -96,16 +105,16 @@
 #define BALIK_MAKS_FRAKSI 1.60f
 #define KEBAL_BALIK_MS    1100
 
-// ---------- Parameter Wall Follower PID (Obstacle Merah 30cm) ----------
-#define WALL_SPEED_DEF        74
+// ---------- Parameter Wall Follower PID (Obstacle Merah 30cm - Default Profil A) ----------
+#define WALL_SPEED_DEF        78
 #define KP_WALL_DEF           1.20f
 #define KI_WALL_DEF           0.001f
 #define KD_WALL_DEF           0.40f
-#define SETPOINT_WALL_DEF     12.0f
-#define BATAS_DEPAN_WALL_DEF  18.0f
-#define FAKTOR_DALAM_WALL_DEF 0.65f
+#define SETPOINT_WALL_DEF     15.0f
+#define BATAS_DEPAN_WALL_DEF  20.0f
+#define FAKTOR_DALAM_WALL_DEF 0.72f
 #define CLEARANCE_WALL_MS     95
-#define DURASI_BELOK_WALL_DEF 650
+#define DURASI_BELOK_WALL_DEF 680
 #define WALL_LOOP_MS          25
 
 #define US_MS                 50
@@ -128,7 +137,7 @@
 #define MANUAL_DEADMAN_MS     1200
 
 // ---------- Namespace NVS Flash ----------
-#define NVS_MAIN_NS           "rob_chal_v3"
+#define NVS_MAIN_NS           "rob_chal_v5"
 #define NVS_PROF_A            "rc_prof_a"
 #define NVS_PROF_B            "rc_prof_b"
 #define NVS_PROF_C            "rc_prof_c"

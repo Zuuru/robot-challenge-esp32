@@ -1,9 +1,9 @@
 #include "robot_state.h"
 #include <stdarg.h>
 
-// ---------- Default Kalibrasi dari robot v41 ----------
-int  calW[3] = {2907, 1369, 2909}; // Putih
-int  calB[3] = {3771, 3215, 3659}; // Hitam
+// ---------- Default Kalibrasi Arena (Profil A) ----------
+int  calW[3] = {789, 809, 746};    // Putih arena aktual
+int  calB[3] = {3236, 3093, 2959}; // Hitam arena aktual
 bool calOK   = true;
 
 // ---------- Variabel Stabilitas Line Follower 7-Zona ----------
@@ -76,7 +76,7 @@ int calMinTmp[3] = {4095, 4095, 4095};
 int calMaxTmp[3] = {0, 0, 0};
 
 float distDepan = 999.0f, distKiri = 999.0f;
-float lastValidDepan = 50.0f, lastValidKiri = 12.0f;
+float lastValidDepan = 50.0f, lastValidKiri = SETPOINT_WALL_DEF;
 unsigned long tUS = 0, tWallLoop = 0;
 int   hitDepan = 0;
 float errorWall = 0, prevErrWall = 0, pWall = 0, iWall = 0, dWall = 0, pidWallOut = 0;
@@ -100,12 +100,12 @@ unsigned long tCabangKetemu      = 0;
 char wifiSsid[64]   = WIFI_SSID_DEF;
 char wifiPass[64]   = WIFI_PASS_DEF;
 bool wifiOk         = false;
-bool robotAktif     = true;
+bool robotAktif     = false; // Mulai dalam kondisi STOP agar hemat baterai saat taruh di garis Start
 bool modeManual     = false;
 bool debugOn        = false;
 unsigned long tDbg  = 0;
 uint32_t configRev  = 1;
-char lastLogMsg[96] = "Siap! Observer 7-Zona (Bentang 7cm) aktif.";
+char lastLogMsg[96] = "Siap (STOP)! Hybrid v44 aktif. Klik START untuk jalan.";
 
 int  manPWM_L = 0, manPWM_R = 0;
 unsigned long tManualCmd = 0;

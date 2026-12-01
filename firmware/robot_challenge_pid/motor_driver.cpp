@@ -30,11 +30,61 @@ static void kananMaju(bool maju) {
   digitalWrite(IN2, maju ? HIGH : LOW);
 }
 
+static int8_t        prevDirL   = 0;
+static int8_t        prevDirR   = 0;
+static unsigned long kickUntilL = 0;
+static unsigned long kickUntilR = 0;
+static unsigned long deadUntilL = 0;
+static unsigned long deadUntilR = 0;
+
+static void resetStateAntiMacet() {
+  prevDirL = prevDirR = 0;
+  kickUntilL = kickUntilR = 0;
+  deadUntilL = deadUntilR = 0;
+}
+
 static int zonaMati(int v, float minP) {
   float a = (float)abs(v);
   if (a >= minP) return constrain((int)a, 0, 255);
-  if (a >= minP * 0.5f) return (int)minP;
+  if (a >= minP * 0.45f) return (int)ceilf(minP);
   return 0;
+}
+
+// Kompensasi otomatis baterai lemah (Hybrid v44):
+// 1) Deadtime REV_DEADTIME_MS saat balik arah (+/-) agar L298N tidak brownout
+// 2) Kick-Start PWM_KICK_START HANYA saat mulai dari diam (prevDir == 0),
+//    TIDAK saat balik arah aktif agar bodi tidak menyentak/berosilasi (anti gedek-gedek)
+static int olahAntiMacetRoda(int cmdSigned, float minP, int8_t &prevDir,
+                             unsigned long &kickUntil, unsigned long &deadUntil,
+                             unsigned long now, bool &outMaju) {
+  int mag = zonaMati(cmdSigned, minP);
+  if (mag == 0) {
+    prevDir   = 0;
+    kickUntil = 0;
+    deadUntil = 0;
+    outMaju   = true;
+    return 0;
+  }
+
+  int8_t dir = (cmdSigned >= 0) ? +1 : -1;
+  if (prevDir != 0 && prevDir != dir) {
+    deadUntil = now + REV_DEADTIME_MS;
+    kickUntil = 0;
+    prevDir   = dir;
+  } else if (prevDir == 0) {
+    kickUntil = now + KICK_START_MS;
+    deadUntil = 0;
+    prevDir   = dir;
+  }
+
+  outMaju = (dir > 0);
+  if (now < deadUntil) {
+    return 0;
+  }
+  if (now < kickUntil) {
+    return constrain(max(mag, (int)PWM_KICK_START), 0, 255);
+  }
+  return mag;
 }
 
 void initMotorDriver() {
@@ -63,21 +113,26 @@ float minPwmKanan() { return PWM_MIN_GERAK * (TRIM_KANAN / TRIM_KIRI) * MIN_KANA
 
 void setMotor(int kiri, int kanan) {
   if (!robotAktif) {
+    resetStateAntiMacet();
     pwmKiri(0); pwmKanan(0);
     lastPwmL = 0; lastPwmR = 0;
     return;
   }
-  kiriMaju(kiri >= 0);
-  kananMaju(kanan >= 0);
-  int magL = zonaMati(kiri,  minPwmKiri());
-  int magR = zonaMati(kanan, minPwmKanan());
-  lastPwmL = (kiri  >= 0) ? magL : -magL;
-  lastPwmR = (kanan >= 0) ? magR : -magR;
+  unsigned long now = millis();
+  bool majuL = true, majuR = true;
+  int magL = olahAntiMacetRoda(kiri,  minPwmKiri(),  prevDirL, kickUntilL, deadUntilL, now, majuL);
+  int magR = olahAntiMacetRoda(kanan, minPwmKanan(), prevDirR, kickUntilR, deadUntilR, now, majuR);
+
+  kiriMaju(majuL);
+  kananMaju(majuR);
+  lastPwmL = majuL ? magL : -magL;
+  lastPwmR = majuR ? magR : -magR;
   pwmKiri(magL);
   pwmKanan(magR);
 }
 
 void remR() {
+  resetStateAntiMacet();
   digitalWrite(IN1, LOW); digitalWrite(IN2, LOW);
   digitalWrite(IN3, LOW); digitalWrite(IN4, LOW);
   pwmKiri(255);
@@ -87,6 +142,7 @@ void remR() {
 }
 
 void stopR() {
+  resetStateAntiMacet();
   pwmKiri(0);
   pwmKanan(0);
   lastPwmL = 0;
@@ -116,14 +172,14 @@ void terapkan(float s, float power) {
     float minIn = kananDalam ? minPwmKanan() : minPwmKiri();
     float selisih = vOut - vIn;
     if (vIn >= 0.0f && vIn < minIn) {
-      // Untuk kemudi halus & menengah (|s| <= 0.88), jaga kedua roda tetap berputar maju
+      // Untuk kemudi halus & menengah (|s| <= 0.78), jaga kedua roda tetap berputar maju
       // tanpa loncatan berhenti mendadak, pindahkan selisih torsi ke roda luar!
-      if (a <= 0.88f || vIn >= minIn * 0.45f) {
+      if (a <= 0.78f || vIn >= minIn * 0.45f) {
         vIn  = minIn;
         vOut = min(210.0f, minIn + selisih);
       } else {
         vIn  = 0.0f;
-        vOut = max(selisih, minIn);
+        vOut = max(selisih, minIn + 8.0f);
       }
     }
   }
@@ -135,16 +191,24 @@ void jalanLurus()      { terapkan(0.0f, POWER_GARIS); }
 
 void putarTikung(int arah) {
   float base = SPEED_MAJU * POWER_GARIS;
-  int luar  = (int)(base * LUAR_TIKUN);
-  int dalam = -(int)(base * DALAM_TIKUN);
+  // Pastikan roda luar & dalam berada di atas batas anti-macet meski baterai melemah
+  int minLuar = PWM_MIN_GERAK + 14;
+  int luar    = max(minLuar, (int)(base * (0.40f + 0.75f * LUAR_TIKUN)));
+  int dalam   = 0;
+  if (DALAM_TIKUN > 0.02f) {
+    // Pastikan DALAM_TIKUN benar-benar menghasilkan tarikan mundur aktif di atas minPwm
+    float minRev = max(minPwmKiri(), minPwmKanan()) / min(TRIM_KIRI, TRIM_KANAN);
+    int magDalam = max((int)ceilf(minRev) + 4, (int)(PWM_MIN_GERAK + DALAM_TIKUN * 52.0f));
+    dalam = -magDalam;
+  }
   if (arah > 0) setMotor((int)(luar * TRIM_KIRI), (int)(dalam * TRIM_KANAN));
   else          setMotor((int)(dalam * TRIM_KIRI), (int)(luar * TRIM_KANAN));
 }
 
 void putarTempat(int arah) {
-  int base = (int)(SPEED_MAJU * POWER_MANUVER);
-  int vK = (int)(base * TRIM_KIRI);
-  int vR = (int)(base * TRIM_KANAN);
+  int base = max((int)PWM_MIN_GERAK + 18, (int)(SPEED_MAJU * POWER_MANUVER));
+  int vK = max((int)ceilf(minPwmKiri())  + 6, (int)(base * TRIM_KIRI));
+  int vR = max((int)ceilf(minPwmKanan()) + 6, (int)(base * TRIM_KANAN));
   if (arah > 0) setMotor(vK, -vR);
   else          setMotor(-vK, vR);
 }
@@ -156,14 +220,15 @@ unsigned long msSudut(float derajat, int arah) {
 
 void setMotorWallHalus(int targetKiri, int targetKanan, float maxStep) {
   if (!robotAktif) { stopR(); return; }
-  targetKiri  = constrain(targetKiri,  PWM_MIN_GERAK, 195);
-  targetKanan = constrain(targetKanan, PWM_MIN_GERAK, 195);
+  targetKiri  = constrain(targetKiri,  PWM_MIN_GERAK + 4, 200);
+  targetKanan = constrain(targetKanan, PWM_MIN_GERAK + 4, 200);
 
   float adjL = (float)targetKiri  * TRIM_KIRI;
   float adjR = (float)targetKanan * TRIM_KANAN;
 
   if (pwmWallL < 10.0f && pwmWallR < 10.0f) {
-    pwmWallL = adjL; pwmWallR = adjR;
+    pwmWallL = max(adjL, (float)PWM_KICK_START);
+    pwmWallR = max(adjR, (float)PWM_KICK_START);
   } else {
     if (adjL > pwmWallL) pwmWallL = min(adjL, pwmWallL + maxStep);
     else                 pwmWallL = max(adjL, pwmWallL - maxStep);
@@ -171,6 +236,8 @@ void setMotorWallHalus(int targetKiri, int targetKanan, float maxStep) {
     else                 pwmWallR = max(adjR, pwmWallR - maxStep);
   }
 
+  prevDirL = +1;
+  prevDirR = +1;
   kiriMaju(true);
   kananMaju(true);
   lastPwmL = (int)pwmWallL;
