@@ -13,15 +13,17 @@ enum StateMisi {
   ST_PUSH_KOTAK         = 2,  // Dorong kotak masuk ke kotak target
   ST_GANJIL_MUNDUR      = 3,  // Hitungan Ganjil: Mundur lurus dari palang hitam
   ST_GANJIL_CABANG_KIRI = 4,  // Hitungan Ganjil: Belok kiri masuk cabang rute biru + rem
-  ST_GENAP_MUNDUR_AMAN  = 5,  // Hitungan Genap: Mundur sedikit lepas dari kotak ke-2
-  ST_GENAP_PUTAR_180    = 6,  // Hitungan Genap: Putar balik 180 derajat + rem
-  ST_AVOID_TURN_RIGHT   = 7,  // Obstacle 30cm: Belok kanan awal posisikan US Kiri
-  ST_AVOID_WALL_PID     = 8,  // Obstacle 30cm: Susur dinding merah dengan PID US Kiri
-  ST_AVOID_CORNER_LEFT  = 9,  // Obstacle 30cm: Clearance & belok kiri sudut kotak 30cm
-  ST_AVOID_REJOIN_LINE  = 10, // Obstacle 30cm: Luruskan kanan ke garis hitam + rem
-  ST_FINISH_STOP        = 11, // Berhenti tepat di titik Finish
-  ST_TES_LURUS          = 12, // Tes jalan lurus 2 detik untuk setel BALANS
-  ST_KALIBRASI          = 13  // Kalibrasi non-blocking 6 detik
+  ST_GENAP_MUNDUR_AMAN   = 5,  // Hitungan Genap: Mundur sedikit lepas dari kotak ke-2
+  ST_GENAP_PUTAR_180     = 6,  // Hitungan Genap: Putar balik 180 derajat + rem
+  ST_AVOID_TURN_OUT      = 7,  // Obstacle 30cm: Belok keluar arena (Kiri/Kanan)
+  ST_AVOID_OUT_STRAIGHT  = 8,  // Obstacle 30cm: Maju keluar menjauhi kotak
+  ST_AVOID_TURN_PARALLEL = 9,  // Obstacle 30cm: Belok sejajar sisi kotak 30cm
+  ST_AVOID_PASS_PARALLEL = 10, // Obstacle 30cm: Maju sejajar lewati kotak 30cm
+  ST_AVOID_RETURN_DIAG   = 11, // Obstacle 30cm: Serong kembali mencari garis hitam
+  ST_AVOID_REJOIN_LINE   = 12, // Obstacle 30cm: Luruskan bodi ke garis hitam + rem
+  ST_FINISH_STOP         = 13, // Berhenti tepat di titik Finish
+  ST_TES_LURUS           = 14, // Tes jalan lurus 2 detik untuk setel BALANS
+  ST_KALIBRASI           = 15  // Kalibrasi non-blocking 6 detik
 };
 
 enum ZonaGaris : int8_t {
@@ -74,6 +76,9 @@ extern float setpointWall;
 extern float batasDepanWall;
 extern float faktorDalamWall;
 extern int   durasiBelokWall;
+extern int8_t arahHindar;
+extern int   avoidOutMs;
+extern int   avoidPassMs;
 
 extern int   pushKotakMs;
 extern int   mundurGanjilMs;

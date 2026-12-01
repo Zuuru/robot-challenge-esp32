@@ -43,6 +43,9 @@ float setpointWall     = SETPOINT_WALL_DEF;
 float batasDepanWall   = BATAS_DEPAN_WALL_DEF;
 float faktorDalamWall  = FAKTOR_DALAM_WALL_DEF;
 int   durasiBelokWall  = DURASI_BELOK_WALL_DEF;
+int8_t arahHindar      = -1;
+int   avoidOutMs       = AVOID_OUT_MS_DEF;
+int   avoidPassMs      = AVOID_PASS_MS_DEF;
 
 // ---------- Variabel Misi Challenge ----------
 int   pushKotakMs       = PUSH_KOTAK_MS_DEF;

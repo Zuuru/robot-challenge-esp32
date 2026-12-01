@@ -100,21 +100,7 @@ void updateSensorWall() {
   distDepan = bacaJarakEMA(TRIG_DEPAN, ECHO_DEPAN, lastValidDepan, US_TIMEOUT_WALL);
   lastValidDepan = (distDepan < 75.0f) ? distDepan : 999.0f;
 
-  delayMicroseconds(2400);
-
-  float dKiri = bacaJarakEMA(TRIG_KIRI, ECHO_KIRI, lastValidKiri, US_TIMEOUT_WALL);
-  static uint8_t blindCnt = 0;
-  if (dKiri >= 900.0f) {
-    if (lastValidKiri < 5.5f && blindCnt < 2) {
-      blindCnt++;
-      distKiri = 2.0f;
-    } else {
-      distKiri = 999.0f;
-      lastValidKiri = 999.0f;
-    }
-  } else {
-    blindCnt = 0;
-    distKiri = dKiri;
-    lastValidKiri = dKiri;
-  }
+  // US Kiri fisik rusak: hindari blocking pulseIn pada ECHO_KIRI
+  distKiri = 999.0f;
+  lastValidKiri = 999.0f;
 }

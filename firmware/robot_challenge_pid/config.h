@@ -111,10 +111,12 @@
 #define KI_WALL_DEF           0.001f
 #define KD_WALL_DEF           0.40f
 #define SETPOINT_WALL_DEF     15.0f
-#define BATAS_DEPAN_WALL_DEF  20.0f
+#define BATAS_DEPAN_WALL_DEF  18.0f
 #define FAKTOR_DALAM_WALL_DEF 0.72f
 #define CLEARANCE_WALL_MS     95
 #define DURASI_BELOK_WALL_DEF 680
+#define AVOID_OUT_MS_DEF      620
+#define AVOID_PASS_MS_DEF     950
 #define WALL_LOOP_MS          25
 
 #define US_MS                 50

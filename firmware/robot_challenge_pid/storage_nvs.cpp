@@ -48,6 +48,8 @@ void simpanSemuaKeFlash() {
   prefs.putFloat("spw", setpointWall);
   prefs.putFloat("bdp", batasDepanWall);
   prefs.putInt("tbw", durasiBelokWall);
+  prefs.putInt("tout", avoidOutMs);
+  prefs.putInt("tpas", avoidPassMs);
 
   prefs.putInt("tpush", pushKotakMs);
   prefs.putInt("tmund", mundurGanjilMs);
@@ -118,6 +120,8 @@ void muatSemuaDariFlash() {
   setpointWall      = prefs.getFloat("spw", SETPOINT_WALL_DEF);
   batasDepanWall    = prefs.getFloat("bdp", BATAS_DEPAN_WALL_DEF);
   durasiBelokWall   = prefs.getInt("tbw", DURASI_BELOK_WALL_DEF);
+  avoidOutMs        = prefs.getInt("tout", AVOID_OUT_MS_DEF);
+  avoidPassMs       = prefs.getInt("tpas", AVOID_PASS_MS_DEF);
 
   pushKotakMs       = prefs.getInt("tpush", PUSH_KOTAK_MS_DEF);
   mundurGanjilMs    = prefs.getInt("tmund", MUNDUR_GANJIL_MS_DEF);
@@ -152,6 +156,8 @@ void resetKeDefaultV41() {
   setpointWall      = SETPOINT_WALL_DEF;
   batasDepanWall    = BATAS_DEPAN_WALL_DEF;
   durasiBelokWall   = DURASI_BELOK_WALL_DEF;
+  avoidOutMs        = AVOID_OUT_MS_DEF;
+  avoidPassMs       = AVOID_PASS_MS_DEF;
 
   pushKotakMs       = PUSH_KOTAK_MS_DEF;
   mundurGanjilMs    = MUNDUR_GANJIL_MS_DEF;
@@ -182,6 +188,7 @@ void simpanProfil(char slot) {
   p.putFloat("lu", LUAR_TIKUN); p.putFloat("dl", DALAM_TIKUN); p.putInt("rm", REM_MS);
   p.putInt("wspd", wallSpeed); p.putFloat("kpw", KpWall); p.putFloat("kdw", KdWall);
   p.putFloat("spw", setpointWall); p.putFloat("bdp", batasDepanWall);
+  p.putInt("tout", avoidOutMs); p.putInt("tpas", avoidPassMs);
   p.putInt("tpush", pushKotakMs); p.putInt("tmund", mundurGanjilMs); p.putFloat("mdk", MS_DER_KANAN);
   p.putBool("bcab", belokCabangGanjil); p.putBool("sfin", stopDiFinish);
   p.end();
@@ -212,6 +219,8 @@ void muatProfil(char slot) {
   KdWall            = p.getFloat("kdw", KdWall);
   setpointWall      = p.getFloat("spw", setpointWall);
   batasDepanWall    = p.getFloat("bdp", batasDepanWall);
+  avoidOutMs        = p.getInt("tout", avoidOutMs);
+  avoidPassMs       = p.getInt("tpas", avoidPassMs);
   pushKotakMs       = p.getInt("tpush", pushKotakMs);
   mundurGanjilMs    = p.getInt("tmund", mundurGanjilMs);
   MS_DER_KANAN      = p.getFloat("mdk", MS_DER_KANAN);

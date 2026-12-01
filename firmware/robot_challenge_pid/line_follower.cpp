@@ -321,8 +321,10 @@ void prosesIkutiGaris(unsigned long now) {
     avoidLineLeft    = false;
     avoidCorners     = 0;
     tAvoidTotalMulai = now;
-    setLastMsg("Obstacle %.1fcm terdeteksi! Menghindari Wall Merah 30cm.", distDepan);
-    pindahState(ST_AVOID_TURN_RIGHT, now);
+    arahHindar       = (hitCount >= 2 || obstaclePassCount >= 1) ? 1 : -1;
+    setLastMsg("Obstacle %.1fcm! Hindar %s ke luar arena.",
+               distDepan, (arahHindar < 0) ? "KIRI" : "KANAN");
+    pindahState(ST_AVOID_TURN_OUT, now);
     return;
   }
 
@@ -372,7 +374,7 @@ void prosesIkutiGaris(unsigned long now) {
   // 5. Cek Titik FINISH (HANYA setelah 2 kotak & 2x obstacle selesai, dari posisi lurus/tengah)
   bool dariLurusTengah = (zonaGaris == ZONA_TENGAH_B || zonaGaris == ZONA_CELAH_AB || zonaGaris == ZONA_CELAH_BC);
   if (semuaPutih && stopDiFinish && hitCount >= 2 && obstaclePassCount >= 2 &&
-      (now - tSelesaiAvoid > 800) && !sedangTikungTajam && dariLurusTengah) {
+      (now - tSelesaiAvoid > 250) && !sedangTikungTajam && dariLurusTengah) {
     if (finishPutihSejak == 0) finishPutihSejak = now;
     if (now - finishPutihSejak >= 260) {
       remR();

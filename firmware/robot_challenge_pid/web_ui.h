@@ -104,7 +104,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
 
   <div class="grid2">
     <div class="card"><div class="row"><span class="lbl">Sensor Depan</span><span id="vUD" class="val mono">-</span></div></div>
-    <div class="card"><div class="row"><span class="lbl">Sensor Kiri</span><span id="vUK" class="val mono">-</span></div></div>
+    <div class="card"><div class="row"><span class="lbl">Sensor Kiri (Off)</span><span id="vUK" class="val mono" style="color:var(--mt)">BYPASS</span></div></div>
   </div>
 
   <div class="row">
@@ -194,16 +194,19 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <div id="pn3" class="ctrl hide">
     <div class="card">
       <div class="lbl" style="margin-bottom:6px;color:var(--wn)">🧱 Pengaturan Hindar Wall Merah (30 cm)</div>
-      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><span id="l_bdp" class="val mono">18.0</span></div>
+      <div class="sub" style="margin-bottom:8px">Trapesium US Depan (tanpa US Kiri): berangkat belok <b>KIRI</b> luar arena, balik belok <b>KANAN</b> luar arena.</div>
+      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><div class="step"><button onclick="step('bdp',-0.5)">-</button><span id="l_bdp" class="mono">18.0</span><button onclick="step('bdp',0.5)">+</button></div></div>
       <input id="bdp" type="range" min="10" max="32" step="0.5" oninput="sp('bdp',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Jarak Aman Sisi Kiri ke Wall (cm)</span><span id="l_spw" class="val mono">12.0</span></div>
-      <input id="spw" type="range" min="8" max="20" step="0.5" oninput="sp('spw',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Susur Wall</span><span id="l_wspd" class="val mono">74</span></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Buka Keluar Arena (ms)</span><div class="step"><button onclick="step('tout',-20)">-</button><span id="l_tout" class="mono">620</span><button onclick="step('tout',20)">+</button></div></div>
+      <input id="tout" type="range" min="250" max="1500" step="20" oninput="sp('tout',this.value)">
+      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Lurus Lewati Wall 30cm (ms)</span><div class="step"><button onclick="step('tpas',-25)">-</button><span id="l_tpas" class="mono">950</span><button onclick="step('tpas',25)">+</button></div></div>
+      <input id="tpas" type="range" min="400" max="2200" step="25" oninput="sp('tpas',this.value)">
+      <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Manuver Hindar</span><div class="step"><button onclick="step('wspd',-2)">-</button><span id="l_wspd" class="mono">78</span><button onclick="step('wspd',2)">+</button></div></div>
       <input id="wspd" type="range" min="48" max="140" step="2" oninput="sp('wspd',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Kp Wall</span><span id="l_kpw" class="val mono">1.20</span></div>
-      <input id="kpw" type="range" min="0.20" max="3.50" step="0.05" oninput="sp('kpw',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Kd Wall</span><span id="l_kdw" class="val mono">0.40</span></div>
-      <input id="kdw" type="range" min="0.00" max="2.00" step="0.05" oninput="sp('kdw',this.value)">
+      <div class="wiz" style="margin-top:8px">
+        <button class="btn" onclick="cmd('tes_av_l')">🧪 Tes Hindar Kiri (Start)</button>
+        <button class="btn" onclick="cmd('tes_av_r')">🧪 Tes Hindar Kanan (Balik)</button>
+      </div>
     </div>
 
     <div class="card">
@@ -279,7 +282,8 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
         <li><b>Memantul kiri-kanan (a &harr; c) di jalan lurus:</b> Turunkan <b>Kp</b> ke 0.45–0.55 dan naikkan <b>Balas-Setir (Kd)</b> ke 1.15–1.35 agar bodi langsung lurus sebelum menyeberang tengah.</li>
         <li><b>Keluar tikungan tajam goyang/kebablasan:</b> Naikkan <b>Lama Rem Penahan</b> (Tab 2) ke 100–130 ms (otomatis memperkuat <i>Early Brake</i> di sensor tepi!).</li>
         <li><b>Melebar di tikungan U/C:</b> Turunkan <b>Kecepatan Roda Luar</b> (0.75) atau naikkan <b>Tarikan Mundur Roda Dalam</b> (0.15).</li>
-        <li><b>Menyerempet Wall Merah 30cm:</b> Naikkan <b>Jarak Mulai Belok Depan</b> (20 cm) di Tab 3.</li>
+        <li><b>Menyerempet sudut depan Wall Merah 30cm:</b> Naikkan <b>Jarak Mulai Belok Depan (bdp)</b> (misal 20 cm) atau tambah <b>Durasi Buka Keluar Arena (tout)</b> (+40–80 ms) di Tab 3.</li>
+        <li><b>Menyenggol sisi samping/belakang Wall 30cm saat masuk garis:</b> Naikkan <b>Durasi Lurus Lewati Wall 30cm (tpas)</b> (+50–100 ms) di Tab 3.</li>
         <li><b>Kotak kurang masuk target:</b> Tambah <b>Dorong Ekstra Masuk Kotak</b> (+40 ms) di Tab 3.</li>
         <li><b>Putar 180° kurang/kelebihan:</b> Klik <b>Uji Putar 180°</b> lalu atur <b>Skala Putar 180°</b>.</li>
       </ul>
@@ -300,9 +304,9 @@ const GUIDES={
     '<b>Robot melebar/keluar jalur di tikungan huruf U/C:</b> Turunkan <b>Roda Luar</b> (0.75) atau naikkan <b>Tarikan Mundur Roda Dalam</b> (0.15).'
   ],
   3:[
-    '<b>Menyerempet Wall Merah 30cm:</b> Naikkan <b>Jarak Mulai Belok Depan</b> (misal 20 cm) atau turunkan <b>Kecepatan Susur Wall</b>.',
-    '<b>Kotak 1/2 belum masuk penuh ke target:</b> Naikkan <b>Dorong Ekstra Masuk Kotak</b> (+40 ms).',
-    '<b>Putar 180° kurang/kelebihan arah:</b> Tekan <b>Uji Putar 180°</b> dan sesuaikan <b>Skala Putar 180°</b>.'
+    '<b>Menyerempet sudut depan Wall 30cm:</b> Naikkan <b>Jarak Mulai Belok Depan (bdp)</b> (misal 20 cm) atau tambah <b>Durasi Buka Keluar Arena (tout)</b> agar bukaan trapesium keluar arena lebih lebar.',
+    '<b>Menyenggol sisi/belakang Wall 30cm saat kembali ke garis:</b> Naikkan <b>Durasi Lurus Lewati Wall 30cm (tpas)</b> (+50–100 ms). Gunakan tombol <b>🧪 Tes Hindar Kiri/Kanan</b> untuk uji langsung.',
+    '<b>Kotak 1/2 belum masuk penuh / Putar 180° meleset:</b> Naikkan <b>Dorong Ekstra Masuk Kotak</b> (+40 ms) atau tekan <b>Uji Putar 180°</b> dan sesuaikan <b>Skala Putar 180°</b>.'
   ],
   4:[
     '<b>Tips aman di lapangan:</b> Simpan setelan yang sudah stabil ke <b>Profil A</b> sebelum mencoba kecepatan lebih tinggi di <b>Profil B</b>.',
@@ -367,7 +371,7 @@ function applyStatus(d){
     document.getElementById('t'+i).textContent=v>60?'GARIS HITAM':'PUTIH';
   }
   document.getElementById('vUD').textContent=d.ud>=900?'LAPANG':d.ud.toFixed(1)+' cm';
-  document.getElementById('vUK').textContent=d.uk>=900?'LAPANG':d.uk.toFixed(1)+' cm';
+  document.getElementById('vUK').textContent=d.uk>=900?'BYPASS':d.uk.toFixed(1)+' cm';
 
   if(d.rev && d.rev!==curRev){
     loadConfig();
@@ -378,13 +382,13 @@ async function loadConfig(){
   try{
     const c=await fetchJSON('/config',{},2000,1);
     curRev=c.rev;
-    ['pw','bal','kp','kd','kt','lu','dl','rm','mkf','bdp','spw','wspd','kpw','kdw','tpush','tmund','mdk'].forEach(k=>{
+    ['pw','bal','kp','kd','kt','lu','dl','rm','mkf','bdp','tout','tpas','wspd','tpush','tmund','mdk'].forEach(k=>{
       if(c[k]!==undefined){
         const el=document.getElementById(k); if(el)el.value=c[k];
         const lb=document.getElementById('l_'+k); if(lb)lb.textContent=c[k];
       }
     });
-    ['lr','mt','bcab','sfin'].forEach(k=>{if(c[k]!==undefined)document.getElementById(k).checked=!!c[k];});
+    ['lr','mt','bcab','sfin'].forEach(k=>{if(c[k]!==undefined){const el=document.getElementById(k);if(el)el.checked=!!c[k];}});
     if(c.prof){
       document.getElementById('profList').innerHTML=['A','B','C'].map((s,idx)=>`
         <div class="row" style="background:var(--bg);border:1px solid var(--bd);padding:8px 10px;border-radius:8px">

@@ -6,7 +6,10 @@
 #include "wall_follower.h"
 #include "storage_nvs.h"
 
-static bool p180KeluarGaris = false;
+static bool          p180KeluarGaris   = false;
+static bool          diagKoreksiAktif  = false;
+static unsigned long tDiagKoreksiMulai = 0;
+static uint8_t       diagKoreksiCount  = 0;
 
 void pindahState(StateMisi next, unsigned long now) {
   stateMisi     = next;
@@ -22,8 +25,16 @@ void pindahState(StateMisi next, unsigned long now) {
   if (next == ST_GENAP_PUTAR_180) {
     p180KeluarGaris = false;
   }
-  if (next == ST_AVOID_WALL_PID) {
-    resetWallPID();
+  if (next == ST_AVOID_TURN_OUT) {
+    diagKoreksiCount = 0;
+  }
+  if (next == ST_AVOID_OUT_STRAIGHT || next == ST_AVOID_PASS_PARALLEL || next == ST_AVOID_RETURN_DIAG) {
+    pwmWallL = 0.0f;
+    pwmWallR = 0.0f;
+  }
+  if (next == ST_AVOID_RETURN_DIAG) {
+    diagKoreksiAktif  = false;
+    tDiagKoreksiMulai = 0;
   }
 }
 
@@ -199,142 +210,179 @@ void jalankanMisi(unsigned long now) {
       break;
     }
 
-    case ST_AVOID_TURN_RIGHT: {
-      subStatusGaris = "AV-R ";
-      statusLabelUI  = "HINDAR WALL (KANAN)";
+    case ST_AVOID_TURN_OUT: {
+      int8_t arahKeluar = (arahHindar >= 0) ? 1 : -1;
+      subStatusGaris = (arahKeluar < 0) ? "AV-OL" : "AV-OR";
+      statusLabelUI  = (arahKeluar < 0) ? "HINDAR KIRI (KELUAR)" : "HINDAR KANAN (KELUAR)";
       if (now - tWallLoop >= WALL_LOOP_MS) {
         tWallLoop = now;
         updateSensorWall();
       }
-      float g[3]; bacaGelap(g);
-      if (g[0] <= 0.05f && g[1] <= 0.05f && g[2] <= 0.05f) avoidLineLeft = true;
 
-      putarTempat(1);
+      putarTempat(arahKeluar);
 
-      bool depanAman = (distDepan > batasDepanWall + 9.0f);
-      bool kiriDapat = (distKiri <= 25.0f);
-      if ((elapsed >= 240 && depanAman && kiriDapat) || elapsed >= 950) {
+      bool cukupSudut = (elapsed >= msSudut(72.0f, arahKeluar)) && (distDepan > batasDepanWall + 10.0f);
+      if (cukupSudut || elapsed >= 780) {
         remR();
         delay(50);
-        pindahState(ST_AVOID_WALL_PID, millis());
+        pindahState(ST_AVOID_OUT_STRAIGHT, millis());
       }
       break;
     }
 
-    case ST_AVOID_WALL_PID: {
-      subStatusGaris = "WALL ";
-      statusLabelUI  = "SUSUR WALL 30CM";
-      float g[3]; bacaGelap(g);
+    case ST_AVOID_OUT_STRAIGHT: {
+      subStatusGaris = "AV-OS";
+      statusLabelUI  = "MAJU BUKA JALUR";
+      if (now - tWallLoop >= WALL_LOOP_MS) {
+        tWallLoop = now;
+        updateSensorWall();
+        if (distDepan <= batasDepanWall) {
+          pindahState(ST_AVOID_TURN_OUT, now);
+          break;
+        }
+      }
+
+      setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
+
+      if (elapsed >= (unsigned long)avoidOutMs) {
+        remR();
+        delay(40);
+        pindahState(ST_AVOID_TURN_PARALLEL, millis());
+      }
+      break;
+    }
+
+    case ST_AVOID_TURN_PARALLEL: {
+      int8_t arahMasuk = (arahHindar >= 0) ? -1 : 1;
+      subStatusGaris = "AV-TP";
+      statusLabelUI  = "SEJAJAR WALL 30CM";
+      putarTempat(arahMasuk);
+
+      if (elapsed >= msSudut(75.0f, arahMasuk)) {
+        remR();
+        delay(45);
+        pindahState(ST_AVOID_PASS_PARALLEL, millis());
+      }
+      break;
+    }
+
+    case ST_AVOID_PASS_PARALLEL: {
+      subStatusGaris = "AV-PS";
+      statusLabelUI  = "LEWATI WALL 30CM";
+      float g[3];
+      bacaGelap(g);
       if (g[0] <= 0.05f && g[1] <= 0.05f && g[2] <= 0.05f) avoidLineLeft = true;
 
-      if (avoidLineLeft && (avoidCorners >= 1 || (now - tAvoidTotalMulai > 1100))) {
+      setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
+
+      if (elapsed > (unsigned long)(avoidPassMs * 65 / 100)) {
         if (g[0] > SISI_ON || g[1] >= TENGAH_ADA || g[2] > SISI_ON) {
           pindahState(ST_AVOID_REJOIN_LINE, now);
           break;
         }
       }
 
+      if (elapsed >= (unsigned long)avoidPassMs) {
+        pindahState(ST_AVOID_RETURN_DIAG, now);
+      }
+      break;
+    }
+
+    case ST_AVOID_RETURN_DIAG: {
+      int8_t arahKeluar = (arahHindar >= 0) ? 1 : -1;
+      int8_t arahMasuk  = -arahKeluar;
+      subStatusGaris = "AV-DG";
+      statusLabelUI  = "KEMBALI KE JALUR";
+
+      float g[3];
+      bacaGelap(g);
       if (now - tWallLoop >= WALL_LOOP_MS) {
-        float dtW = (float)(now - tWallLoop) / 1000.0f;
         tWallLoop = now;
         updateSensorWall();
+      }
 
-        if (distDepan <= batasDepanWall) {
-          pindahState(ST_AVOID_TURN_RIGHT, now);
-          break;
-        }
-
-        if (distKiri > 20.0f) {
-          if (++cntWallCorner >= 2) {
-            pindahState(ST_AVOID_CORNER_LEFT, now);
+      if (diagKoreksiAktif) {
+        unsigned long tKor        = now - tDiagKoreksiMulai;
+        unsigned long tPutarBalik = msSudut(48.0f, arahKeluar);
+        if (tKor < tPutarBalik) {
+          putarTempat(arahKeluar);
+        } else if (tKor < tPutarBalik + 400) {
+          setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
+          if (g[0] > SISI_ON || g[1] >= TENGAH_ADA || g[2] > SISI_ON) {
+            remR();
+            delay(40);
+            pindahState(ST_AVOID_REJOIN_LINE, millis());
             break;
           }
         } else {
-          cntWallCorner = 0;
+          remR();
+          delay(40);
+          pindahState(ST_AVOID_RETURN_DIAG, millis());
         }
-
-        jalankanWallPID(dtW);
-      }
-      break;
-    }
-
-    case ST_AVOID_CORNER_LEFT: {
-      subStatusGaris = "AV-L ";
-      statusLabelUI  = "BELOK SUDUT WALL";
-      float g[3]; bacaGelap(g);
-      if (g[0] <= 0.05f && g[1] <= 0.05f && g[2] <= 0.05f) avoidLineLeft = true;
-
-      if (avoidLineLeft && (avoidCorners >= 1 || (now - tAvoidTotalMulai > 1100))) {
-        if (g[0] > SISI_ON || g[1] >= TENGAH_ADA || g[2] > SISI_ON) {
-          pindahState(ST_AVOID_REJOIN_LINE, now);
-          break;
-        }
+        break;
       }
 
-      if (now - tWallLoop >= WALL_LOOP_MS) {
-        tWallLoop = now;
-        updateSensorWall();
+      if (elapsed < msSudut(48.0f, arahMasuk)) {
+        putarTempat(arahMasuk);
+        break;
+      }
 
-        if (distDepan <= batasDepanWall) {
-          pindahState(ST_AVOID_TURN_RIGHT, now);
-          break;
-        }
+      if (distDepan <= batasDepanWall && diagKoreksiCount < 3) {
+        diagKoreksiCount++;
+        diagKoreksiAktif  = true;
+        tDiagKoreksiMulai = now;
+        pwmWallL          = 0.0f;
+        pwmWallR          = 0.0f;
+        break;
+      }
 
-        if (elapsed < CLEARANCE_WALL_MS) {
-          setMotorWallHalus(wallSpeed, wallSpeed, 16.0f);
-          break;
-        }
+      setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
 
-        unsigned long tArc = elapsed - CLEARANCE_WALL_MS;
-        int spdLuar  = min(195, wallSpeed + 30);
-        int spdDalam = max(PWM_MIN_GERAK, (int)(wallSpeed * faktorDalamWall));
-        setMotorWallHalus(spdDalam, spdLuar, 22.0f);
+      if (g[0] > SISI_ON || g[1] >= TENGAH_ADA || g[2] > SISI_ON) {
+        remR();
+        delay(40);
+        pindahState(ST_AVOID_REJOIN_LINE, millis());
+        break;
+      }
 
-        if (tArc >= 220 && distKiri <= 18.0f) {
-          if (++cntWallAda >= 2) {
-            avoidCorners++;
-            pindahState(ST_AVOID_WALL_PID, now);
-            break;
-          }
-        } else if (distKiri > 18.0f) {
-          cntWallAda = 0;
-        }
-
-        if (tArc >= (unsigned long)durasiBelokWall) {
-          avoidCorners++;
-          pindahState(ST_AVOID_WALL_PID, now);
-        }
+      if (elapsed >= 2600UL) {
+        arahTerakhir = arahMasuk;
+        obstaclePassCount++;
+        tSelesaiAvoid = now;
+        pindahState(ST_CARI_GARIS, now);
       }
       break;
     }
 
     case ST_AVOID_REJOIN_LINE: {
+      int8_t arahKeluar = (arahHindar >= 0) ? 1 : -1;
       subStatusGaris = "JOIN ";
       statusLabelUI  = "KEMBALI KE GARIS";
-      if (elapsed < 100) {
+      if (elapsed < 85) {
         jalanLurus();
       } else {
-        unsigned long tTurn = elapsed - 100;
+        unsigned long tTurn = elapsed - 85;
         float g[3]; bacaGelap(g);
-        putarTempat(1);
+        putarTempat(arahKeluar);
 
-        bool ketemuGaris = (tTurn >= 140) && (g[1] >= TENGAH_ADA || g[2] >= 0.30f);
+        float gLead = (arahKeluar < 0) ? g[0] : g[2];
+        bool ketemuGaris = (tTurn >= 130) && (g[1] >= TENGAH_ADA || gLead >= 0.30f);
         if (ketemuGaris) {
           obstaclePassCount++;
           tSelesaiAvoid  = now;
           tKebalCrossbar = now + 1200;
           tKebalHindar   = now + 1500;
-          arahTerakhir   = 1;
+          arahTerakhir   = arahKeluar;
           setLastMsg("Wall 30cm #%d dilewati! Kembali ke Line PID stabil.", obstaclePassCount);
           pindahState(ST_IKUTI_GARIS, now);
-          if (g[1] < TENGAH_ADA) zonaGaris = ZONA_SENSOR_C;
+          if (g[1] < TENGAH_ADA) zonaGaris = (arahKeluar < 0) ? ZONA_SENSOR_A : ZONA_SENSOR_C;
           if (REM_MS > 0) { remSampai = now + max(40UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
         } else if (tTurn >= 1500) {
           obstaclePassCount++;
           tSelesaiAvoid  = now;
           tKebalCrossbar = now + 1200;
           tKebalHindar   = now + 1500;
-          arahTerakhir   = 1;
+          arahTerakhir   = arahKeluar;
           pindahState(ST_CARI_GARIS, now);
         }
       }

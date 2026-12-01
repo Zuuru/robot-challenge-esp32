@@ -29,8 +29,8 @@ void tampilSetelan() {
                 Kp, Kd, KT, MODE_TENGAH ? "ON" : "OFF", LURUS_RATA ? "ON" : "OFF");
   Serial.printf("Tikung & Rem : Luar=%.2f | Dalam=%.2f | Rem=%d ms\n",
                 LUAR_TIKUN, DALAM_TIKUN, REM_MS);
-  Serial.printf("Wall 30cm    : BatasDepan=%.1fcm | TargetKiri=%.1fcm | KpW=%.2f KdW=%.2f\n",
-                batasDepanWall, setpointWall, KpWall, KdWall);
+  Serial.printf("Wall 30cm    : BatasDepan=%.1fcm | BukaKeluar(tout)=%dms | LewatWall(tpas)=%dms | Speed=%d\n",
+                batasDepanWall, avoidOutMs, avoidPassMs, wallSpeed);
   Serial.printf("Misi Kotak   : Push=%dms | MundurGanjil=%dms | 180=%lums\n",
                 pushKotakMs, mundurGanjilMs, msSudut(180.0f, ARAH_BALIK));
   Serial.println(F("Shortcut v41 : [Spasi]=Run/Stop | n=Kalib 6d | p=Cek Garis | s=Cek US"));
@@ -57,9 +57,8 @@ void cekSerial() {
       Serial.printf("SENSOR AO | Kiri(32): %d (%.2f) | Tengah(34): %d (%.2f) | Kanan(35): %d (%.2f)\n",
                     rawADC[0], g[0], rawADC[1], g[1], rawADC[2], g[2]);
     } else if (c == 's' || c == 'S') {
-      float d  = bacaJarak(TRIG_DEPAN, ECHO_DEPAN, 8000UL); delay(30);
-      float ki = bacaJarak(TRIG_KIRI,  ECHO_KIRI,  8000UL);
-      Serial.printf("ULTRASONIK | Depan: %.1f cm | Kiri: %.1f cm\n", d, ki);
+      float d = bacaJarak(TRIG_DEPAN, ECHO_DEPAN, 8000UL);
+      Serial.printf("ULTRASONIK | Depan: %.1f cm | Kiri: DISABLED/BYPASS (Trapesium US Depan)\n", d);
     } else if (c == 't' || c == 'T') {
       robotAktif = true;
       pindahState(ST_TES_LURUS, now);

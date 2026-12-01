@@ -51,18 +51,18 @@ static void handleStatus() {
 
 // Payload /config hanya dipanggil saat halaman dibuka atau saat rev berubah
 static void handleConfig() {
-  char json[480];
+  char json[540];
   snprintf(json, sizeof(json),
     "{\"rev\":%lu,\"pw\":%.2f,\"bal\":%.2f,\"kp\":%.2f,\"kd\":%.2f,\"kt\":%.2f,"
     "\"lr\":%d,\"mt\":%d,\"lu\":%.2f,\"dl\":%.2f,\"rm\":%d,\"mkf\":%.2f,"
-    "\"bdp\":%.1f,\"spw\":%.1f,\"wspd\":%d,\"kpw\":%.2f,\"kdw\":%.2f,"
+    "\"bdp\":%.1f,\"tout\":%d,\"tpas\":%d,\"spw\":%.1f,\"wspd\":%d,\"kpw\":%.2f,\"kdw\":%.2f,"
     "\"tpush\":%d,\"tmund\":%d,\"mdk\":%.2f,\"bcab\":%d,\"sfin\":%d,"
     "\"prof\":[%d,%d,%d]}",
     (unsigned long)configRev,
     POWER_GARIS, BALANS, Kp, Kd, KT,
     LURUS_RATA ? 1 : 0, MODE_TENGAH ? 1 : 0,
     LUAR_TIKUN, DALAM_TIKUN, REM_MS, MIN_KANAN_FAKTOR,
-    batasDepanWall, setpointWall, wallSpeed, KpWall, KdWall,
+    batasDepanWall, avoidOutMs, avoidPassMs, setpointWall, wallSpeed, KpWall, KdWall,
     pushKotakMs, mundurGanjilMs, MS_DER_KANAN,
     belokCabangGanjil ? 1 : 0, stopDiFinish ? 1 : 0,
     profilAda('A') ? 1 : 0, profilAda('B') ? 1 : 0, profilAda('C') ? 1 : 0
@@ -86,6 +86,8 @@ static void handleSet() {
   else if (k == "dl")    DALAM_TIKUN       = constrain(v, 0.00f, 1.20f);
   else if (k == "rm")    REM_MS            = constrain((int)v, 0, 300);
   else if (k == "bdp")   batasDepanWall    = constrain(v, 8.0f, 35.0f);
+  else if (k == "tout")  avoidOutMs        = constrain((int)v, 250, 1500);
+  else if (k == "tpas")  avoidPassMs       = constrain((int)v, 400, 2200);
   else if (k == "spw")   setpointWall      = constrain(v, 7.0f, 22.0f);
   else if (k == "wspd")  wallSpeed         = constrain((int)v, 45, 160);
   else if (k == "kpw")   KpWall            = constrain(v, 0.10f, 4.00f);
@@ -121,6 +123,22 @@ static void handleCmd() {
     robotAktif = true;
     pindahState(ST_GENAP_PUTAR_180, now);
     setLastMsg("Tes putar balik 180 derajat...");
+  } else if (c == "tes_av_l") {
+    arahHindar = -1;
+    avoidLineLeft = false;
+    avoidCorners = 0;
+    tAvoidTotalMulai = now;
+    robotAktif = true;
+    pindahState(ST_AVOID_TURN_OUT, now);
+    setLastMsg("Tes Hindar KIRI (Luar Arena Start)...");
+  } else if (c == "tes_av_r") {
+    arahHindar = +1;
+    avoidLineLeft = false;
+    avoidCorners = 0;
+    tAvoidTotalMulai = now;
+    robotAktif = true;
+    pindahState(ST_AVOID_TURN_OUT, now);
+    setLastMsg("Tes Hindar KANAN (Luar Arena Balik)...");
   } else if (c == "rmisi") {
     stopR();
     resetMisiPenuh();
