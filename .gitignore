@@ -1,0 +1,12 @@
+# Build & IDE Artifacts
+build/
+*.bin
+*.elf
+*.map
+.vscode/
+.pio/
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
