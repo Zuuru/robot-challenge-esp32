@@ -41,14 +41,17 @@
 #define POS_OUT_R_CM     (+3.75f)  // Di luar tepi kanan sensor c (tikungan tajam)
 #define SKALA_NORM_CM    ( 3.00f)  // Normalisasi posCm -> error [-1.3 .. +1.3]
 
-// ---------- Parameter Mesin Line Follower 7-Zona + Counter-Steer PD ----------
+// ---------- Parameter Mesin Line Follower 7-Zona (Default Hasil Tuning Profil A / COM3) ----------
 #define SPEED_MAJU       255
-#define POWER_DEFAULT    0.30f
-#define PWM_MIN_GERAK    50
-#define BALANS_DEFAULT   0.05f
+#define POWER_DEFAULT    0.42f
+#define PWM_MIN_GERAK    62        // Batas minimum anti-dengung saat baterai lemah
+#define PWM_KICK_START   112       // Pulsa pemecah gesekan statis awal (stiction breakaway)
+#define KICK_START_MS    28
+#define REV_DEADTIME_MS  14        // Jeda aman H-Bridge sebelum membalik polaritas motor
+#define BALANS_DEFAULT   0.06f
 
-#define KP_DEFAULT       0.60f     // Proporsional lembut untuk bentang lebar 7 cm
-#define KD_DEFAULT       1.05f     // Counter-steer kuat pelurus sudut bodi saat masuk tengah
+#define KP_DEFAULT       0.50f     // Proporsional stabil hasil tuning arena
+#define KD_DEFAULT       0.30f     // Peredam & pelurus sudut hasil tuning arena
 #define EF_DEFAULT       0.55f     // Filter penghalus posisi zona
 #define DF_DEFAULT       0.45f     // Filter penghalus komponen derivatif
 #define BT_DEFAULT       0.55f     // Linearitas kurva kemudi
@@ -56,27 +59,35 @@
 
 #define PD_MS            10
 #define OUT_MAKS         1.30f
-#define OUT_NAIK         0.18f     // Setir naik halus (anti menyentak)
+#define OUT_NAIK         0.24f     // Respons setir masuk tikungan lebih sigap
 #define OUT_TURUN        0.85f     // Setir kembali cepat & izinkan counter-steer instan
 #define LURUS_MIN        0.04f
 #define SLOW_TIKUNG      0.18f
 #define SKALA_MIN        0.72f
 #define MUNDUR_DALAM     2.8f
 
-// Poros Tengah & Kunci Lurus Rata
-#define KT_DEFAULT       0.45f
+// Poros Tengah & Kunci Lurus Rata (Default Profil A)
+#define KT_DEFAULT       0.05f
+#define MODE_TENGAH_DEF  false
+#define LURUS_RATA_DEF   false
 #define EPS_SISI         0.025f
 #define TURUN_MIN        0.08f
 #define TMAKS_AWAL       0.80f
 #define TMAKS_BAWAH      0.40f
 #define TMAKS_DECAY      0.0002f
 
-// Mode Tikung Tajam (Zona +-3) & Early Lead-Sensor Brake
-#define LT_DEFAULT       0.85f
-#define DT_DEFAULT       0.00f
-#define RM_DEFAULT       80        // Durasi rem penuh (ms); Early brake otomatis 65%-nya
+// Mode Tikung Tajam (Zona +-3), Early Lead-Sensor Brake & Eco Search
+#define LT_DEFAULT       0.45f
+#define DT_DEFAULT       0.20f
+#define RM_DEFAULT       120       // Durasi rem penuh (ms); Early brake otomatis 65%-nya
 #define REM_TENGAH       0.18f
-#define TIKUN_MAKS_MS    1500
+#define TIKUN_MAKS_MS    1400
+
+// Pencarian Jalur Terakhir Hemat Baterai (Pulse-and-Coast tanpa Auto-Stop)
+#define PWM_CARI_PULSE   92        // Torsi denyut di atas gesekan baterai lemah
+#define CARI_ON_MS       85        // Denyut aktif motor (ms)
+#define CARI_OFF_DEKAT   115       // Meluncur bebas arus 0 PWM tahap awal (~42% duty)
+#define CARI_OFF_HEMAT   165       // Meluncur bebas arus 0 PWM tahap lanjut (~34% duty)
 
 // Ambang Deteksi Gelap (Deadband 14% untuk menangkap tepi analog garis 2 cm lebih dini)
 #define SUM_ADA          0.12f
@@ -96,16 +107,16 @@
 #define BALIK_MAKS_FRAKSI 1.60f
 #define KEBAL_BALIK_MS    1100
 
-// ---------- Parameter Wall Follower PID (Obstacle Merah 30cm) ----------
-#define WALL_SPEED_DEF        74
+// ---------- Parameter Wall Follower PID (Obstacle Merah 30cm - Default Profil A) ----------
+#define WALL_SPEED_DEF        78
 #define KP_WALL_DEF           1.20f
 #define KI_WALL_DEF           0.001f
 #define KD_WALL_DEF           0.40f
-#define SETPOINT_WALL_DEF     12.0f
-#define BATAS_DEPAN_WALL_DEF  18.0f
-#define FAKTOR_DALAM_WALL_DEF 0.65f
+#define SETPOINT_WALL_DEF     15.0f
+#define BATAS_DEPAN_WALL_DEF  20.0f
+#define FAKTOR_DALAM_WALL_DEF 0.72f
 #define CLEARANCE_WALL_MS     95
-#define DURASI_BELOK_WALL_DEF 650
+#define DURASI_BELOK_WALL_DEF 680
 #define WALL_LOOP_MS          25
 
 #define US_MS                 50
@@ -128,7 +139,7 @@
 #define MANUAL_DEADMAN_MS     1200
 
 // ---------- Namespace NVS Flash ----------
-#define NVS_MAIN_NS           "rob_chal_v3"
+#define NVS_MAIN_NS           "rob_chal_v4"
 #define NVS_PROF_A            "rc_prof_a"
 #define NVS_PROF_B            "rc_prof_b"
 #define NVS_PROF_C            "rc_prof_c"

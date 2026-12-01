@@ -15,10 +15,11 @@ Karena jarak antar mata sensor (`~2,85 cm`) lebih lebar dari garis hitam (`2,0 c
 | **`CELAH KANAN (+1.4cm)`**| `+1,40 cm` (`[0,0,0]`) | Garis ada di celah `b__c` (1,5 cm) → belok kanan halus tanpa mematikan roda |
 | **`TEPI KIRI (-2.9cm)`** | `-2,1` s/d `-2,9 cm` | Sensor `a` kena hitam → lengkung kiri proporsional dua roda maju |
 | **`TEPI KANAN (+2.8cm)`** | `+2,0` s/d `+2,8 cm` | Sensor `c` kena hitam → lengkung kanan proporsional dua roda maju |
-| **`TIKUNG TAJAM KIRI/KANAN`** | `< -3,6` / `> +3,5 cm` | Garis keluar sisi luar `a`/`c` di tikungan huruf U/C → pivot tajam terkunci |
+| **`TIKUNG TAJAM KIRI/KANAN`** | `< -3,6` / `> +3,5 cm` | Garis keluar sisi luar `a`/`c` → **0 ms langsung pivot tajam** (roda luar maju + roda dalam mundur aktif) |
 | **`REM AWAL TEPI`** | `±2,85 cm` | Sensor luar menangkap garis lebih dulu saat keluar tikungan → rem awal pencegah bablas |
+| **`CARI JALUR / SAPU BALIK`** | `[0,0,0]` lepas jauh | *Eco Pulse-and-Coast* (85ms ON / 115–165ms OFF, hemat baterai ~55–65%) menyapu ke arah terakhir → seberang → maju tipis **tanpa pernah mati STOP otomatis** |
 
-*(Tips: Saat status **STOP**, kamu bisa menggeser robot perlahan dengan tangan di atas garis untuk memantau perpindahan ke-7 zona tersebut di HP).*
+*(Catatan: Saat baru dinyalakan, robot berada di mode **STOP** agar hemat baterai. Tekan **START** di Web UI atau `[Spasi]` di Serial untuk mulai jalan).*
 
 ---
 

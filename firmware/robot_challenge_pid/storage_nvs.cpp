@@ -60,37 +60,58 @@ void simpanSemuaKeFlash() {
 }
 
 void muatSemuaDariFlash() {
-  // Jika namespace v3 belum pernah disimpan, impor kalibrasi & balans mekanis dari v2 / lf14,
-  // namun gunakan nilai Kp/Kd/KT baru khusus geometri 7-Zona (7 cm)!
+  // Saat pertama kali booting ke rob_chal_v4:
+  // 1) Impor kalibrasi arena & kredensial WiFi dari rob_chal_v3 (jika ada)
+  // 2) Prioritaskan isi slot Profil A (rc_prof_a) jika sudah pernah dituning user!
   if (!prefs.isKey("init")) {
-    Preferences v2;
-    if (v2.begin("rob_chal_v2", true) && v2.isKey("init")) {
-      calOK            = v2.getBool("calOK", true);
-      calW[0]          = v2.getInt("w0", calW[0]); calW[1] = v2.getInt("w1", calW[1]); calW[2] = v2.getInt("w2", calW[2]);
-      calB[0]          = v2.getInt("b0", calB[0]); calB[1] = v2.getInt("b1", calB[1]); calB[2] = v2.getInt("b2", calB[2]);
-      BALANS           = v2.getFloat("bal", BALANS_DEFAULT);
-      MIN_KANAN_FAKTOR = v2.getFloat("mkf", 1.0f);
-      MS_DER_KANAN     = v2.getFloat("mdk", 4.44f);
-      v2.end();
-      Serial.println(F("[FLASH] Kalibrasi & balans diimpor ke mesin 7-Zona (v3)."));
+    Preferences v3;
+    if (v3.begin("rob_chal_v3", true) && v3.isKey("init")) {
+      calOK             = v3.getBool("calOK", true);
+      calW[0]           = v3.getInt("w0", calW[0]); calW[1] = v3.getInt("w1", calW[1]); calW[2] = v3.getInt("w2", calW[2]);
+      calB[0]           = v3.getInt("b0", calB[0]); calB[1] = v3.getInt("b1", calB[1]); calB[2] = v3.getInt("b2", calB[2]);
+      POWER_GARIS       = v3.getFloat("pw", POWER_DEFAULT);
+      BALANS            = v3.getFloat("bal", BALANS_DEFAULT);
+      MIN_KANAN_FAKTOR  = v3.getFloat("mkf", 1.0f);
+      Kp                = v3.getFloat("kp", KP_DEFAULT);
+      Kd                = v3.getFloat("kd", KD_DEFAULT);
+      KT                = v3.getFloat("kt", KT_DEFAULT);
+      MODE_TENGAH       = v3.getBool("mt", MODE_TENGAH_DEF);
+      LURUS_RATA        = v3.getBool("lr", LURUS_RATA_DEF);
+      LUAR_TIKUN        = v3.getFloat("lu", LT_DEFAULT);
+      DALAM_TIKUN       = v3.getFloat("dl", DT_DEFAULT);
+      REM_MS            = v3.getInt("rm", RM_DEFAULT);
+      MS_DER_KANAN      = v3.getFloat("mdk", 4.44f);
+      wallSpeed         = v3.getInt("wspd", WALL_SPEED_DEF);
+      KpWall            = v3.getFloat("kpw", KP_WALL_DEF);
+      KdWall            = v3.getFloat("kdw", KD_WALL_DEF);
+      setpointWall      = v3.getFloat("spw", SETPOINT_WALL_DEF);
+      batasDepanWall    = v3.getFloat("bdp", BATAS_DEPAN_WALL_DEF);
+      durasiBelokWall   = v3.getInt("tbw", DURASI_BELOK_WALL_DEF);
+      pushKotakMs       = v3.getInt("tpush", PUSH_KOTAK_MS_DEF);
+      mundurGanjilMs    = v3.getInt("tmund", MUNDUR_GANJIL_MS_DEF);
+      belokCabangGanjil = v3.getBool("bcab", true);
+      stopDiFinish      = v3.getBool("sfin", true);
+      String sS         = v3.getString("ssid", WIFI_SSID_DEF);
+      String sP         = v3.getString("pass", WIFI_PASS_DEF);
+      strlcpy(wifiSsid, sS.c_str(), sizeof(wifiSsid));
+      strlcpy(wifiPass, sP.c_str(), sizeof(wifiPass));
+      v3.end();
+      Serial.println(F("[FLASH] Kalibrasi & parameter v3 berhasil dimigrasi ke v4."));
     } else {
-      v2.end();
-      Preferences lf;
-      if (lf.begin("lf14", true)) {
-        if (lf.isKey("ok") && lf.getBool("ok", false)) {
-          calW[0] = lf.getInt("w0", calW[0]); calB[0] = lf.getInt("b0", calB[0]);
-          calW[1] = lf.getInt("w1", calW[1]); calB[1] = lf.getInt("b1", calB[1]);
-          calW[2] = lf.getInt("w2", calW[2]); calB[2] = lf.getInt("b2", calB[2]);
-          calOK = true;
-        }
-        if (lf.isKey("v34tr")) BALANS           = lf.getFloat("v34tr", BALANS_DEFAULT);
-        if (lf.isKey("m29kf")) MIN_KANAN_FAKTOR = lf.getFloat("m29kf", 1.0f);
-        if (lf.isKey("h19mk")) MS_DER_KANAN     = lf.getFloat("h19mk", MS_DER_KANAN);
-        lf.end();
-        Serial.println(F("[FLASH] Kalibrasi & balans diimpor dari lf14 ke mesin 7-Zona (v3)."));
-      }
+      v3.end();
     }
+
+    // Prioritaskan data slot Profil A (rc_prof_a) jika tersedia di NVS!
+    if (profilAda('A')) {
+      muatProfil('A');
+      Serial.println(F("[FLASH] Slot Profil A (rc_prof_a) terdeteksi & dijadikan aktif utama!"));
+    } else {
+      simpanProfil('A');
+      Serial.println(F("[FLASH] Standar hasil tuning disalin ke slot Profil A."));
+    }
+
     hitungTrim();
+    simpanSemuaKeFlash();
     return;
   }
 
@@ -104,12 +125,12 @@ void muatSemuaDariFlash() {
   Kp                = prefs.getFloat("kp", KP_DEFAULT);
   Kd                = prefs.getFloat("kd", KD_DEFAULT);
   KT                = prefs.getFloat("kt", KT_DEFAULT);
-  MODE_TENGAH       = prefs.getBool("mt", true);
-  LURUS_RATA        = prefs.getBool("lr", true);
+  MODE_TENGAH       = prefs.getBool("mt", MODE_TENGAH_DEF);
+  LURUS_RATA        = prefs.getBool("lr", LURUS_RATA_DEF);
   LUAR_TIKUN        = prefs.getFloat("lu", LT_DEFAULT);
   DALAM_TIKUN       = prefs.getFloat("dl", DT_DEFAULT);
   REM_MS            = prefs.getInt("rm", RM_DEFAULT);
-  POWER_CARI        = prefs.getFloat("pc", 0.22f);
+  POWER_CARI        = prefs.getFloat("pc", 0.36f);
   MS_DER_KANAN      = prefs.getFloat("mdk", 4.44f);
 
   wallSpeed         = prefs.getInt("wspd", WALL_SPEED_DEF);
@@ -138,12 +159,12 @@ void resetKeDefaultV41() {
   Kp                = KP_DEFAULT;
   Kd                = KD_DEFAULT;
   KT                = KT_DEFAULT;
-  MODE_TENGAH       = true;
-  LURUS_RATA        = true;
+  MODE_TENGAH       = MODE_TENGAH_DEF;
+  LURUS_RATA        = LURUS_RATA_DEF;
   LUAR_TIKUN        = LT_DEFAULT;
   DALAM_TIKUN       = DT_DEFAULT;
   REM_MS            = RM_DEFAULT;
-  POWER_CARI        = 0.22f;
+  POWER_CARI        = 0.36f;
   MS_DER_KANAN      = 4.44f;
 
   wallSpeed         = WALL_SPEED_DEF;
@@ -158,11 +179,16 @@ void resetKeDefaultV41() {
   belokCabangGanjil = true;
   stopDiFinish      = true;
 
+  // Jika Profil A ada di NVS, utamakan nilai Profil A tersebut sebagai standar referensi!
+  if (profilAda('A')) {
+    muatProfil('A');
+  }
+
   hitungTrim();
   simpanSemuaKeFlash();
   resetMisiPenuh();
   bumpConfigRev();
-  setLastMsg("Semua parameter dikembalikan ke standar stabil v41/v42!");
+  setLastMsg("Semua parameter dikembalikan ke standar referensi Profil A!");
 }
 
 bool profilAda(char slot) {
@@ -230,4 +256,27 @@ void hapusProfil(char slot) {
   p.clear();
   p.end();
   setLastMsg("Profil %c dihapus.", slot);
+}
+
+void cetakSemuaProfilSerial() {
+  Serial.println(F("\n----------- ISI SLOT PROFIL NVS (A / B / C) -----------"));
+  const char slots[3] = {'A', 'B', 'C'};
+  for (int i = 0; i < 3; i++) {
+    char s = slots[i];
+    Preferences p;
+    p.begin(profNS(s), true);
+    if (!p.isKey("pw")) {
+      Serial.printf("Profil %c : [KOSONG]\n", s);
+    } else {
+      Serial.printf("Profil %c : PW=%.2f BAL=%+.2f Kp=%.2f Kd=%.2f KT=%.2f MT=%d LR=%d | Luar=%.2f Dalam=%.2f Rem=%dms | Wall=%.1f/%.1fcm\n",
+                    s,
+                    p.getFloat("pw", 0), p.getFloat("bal", 0),
+                    p.getFloat("kp", 0), p.getFloat("kd", 0), p.getFloat("kt", 0),
+                    p.getBool("mt", false) ? 1 : 0, p.getBool("lr", false) ? 1 : 0,
+                    p.getFloat("lu", 0), p.getFloat("dl", 0), p.getInt("rm", 0),
+                    p.getFloat("bdp", 0), p.getFloat("spw", 0));
+    }
+    p.end();
+  }
+  Serial.println(F("-------------------------------------------------------\n"));
 }

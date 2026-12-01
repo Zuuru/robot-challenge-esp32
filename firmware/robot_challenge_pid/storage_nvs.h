@@ -14,5 +14,6 @@ bool profilAda(char slot);
 void simpanProfil(char slot);
 void muatProfil(char slot);
 void hapusProfil(char slot);
+void cetakSemuaProfilSerial();
 
 #endif

@@ -1,15 +1,15 @@
 #include "robot_state.h"
 #include <stdarg.h>
 
-// ---------- Default Kalibrasi dari robot v41 ----------
-int  calW[3] = {2907, 1369, 2909}; // Putih
-int  calB[3] = {3771, 3215, 3659}; // Hitam
+// ---------- Default Kalibrasi Arena dari Flash COM3 (Profil A) ----------
+int  calW[3] = {789, 809, 746};    // Putih arena aktual
+int  calB[3] = {3236, 3093, 2959}; // Hitam arena aktual
 bool calOK   = true;
 
 // ---------- Variabel Stabilitas Line Follower 7-Zona ----------
 float POWER_GARIS      = POWER_DEFAULT;
 float BALANS           = BALANS_DEFAULT;
-float TRIM_KIRI        = 0.95f;
+float TRIM_KIRI        = 0.94f;
 float TRIM_KANAN       = 1.00f;
 float MIN_KANAN_FAKTOR = 1.00f;
 
@@ -20,16 +20,16 @@ float D_FILTER         = DF_DEFAULT;
 float BENTUK           = BT_DEFAULT;
 float MIX_LUAR         = MIX_DEFAULT;
 float KT               = KT_DEFAULT;
-bool  MODE_TENGAH      = true;
-bool  LURUS_RATA       = true;
+bool  MODE_TENGAH      = MODE_TENGAH_DEF;
+bool  LURUS_RATA       = LURUS_RATA_DEF;
 
 float LUAR_TIKUN       = LT_DEFAULT;
 float DALAM_TIKUN      = DT_DEFAULT;
 int   REM_MS           = RM_DEFAULT;
 
-float POWER_CARI       = 0.22f;
-int   HILANG_MAKS_MS   = 1200;
-float POWER_MANUVER    = 0.28f;
+float POWER_CARI       = 0.36f;
+int   HILANG_MAKS_MS   = 2400;
+float POWER_MANUVER    = 0.35f;
 float MS_DER_KANAN     = 4.44f;
 float MS_DER_KIRI      = 6.50f;
 int   ARAH_BALIK       = 1;
@@ -100,12 +100,12 @@ unsigned long tCabangKetemu      = 0;
 char wifiSsid[64]   = WIFI_SSID_DEF;
 char wifiPass[64]   = WIFI_PASS_DEF;
 bool wifiOk         = false;
-bool robotAktif     = true;
+bool robotAktif     = false; // Mulai dalam kondisi STOP agar hemat baterai saat taruh di garis Start
 bool modeManual     = false;
 bool debugOn        = false;
 unsigned long tDbg  = 0;
 uint32_t configRev  = 1;
-char lastLogMsg[96] = "Siap! Observer 7-Zona (Bentang 7cm) aktif.";
+char lastLogMsg[96] = "Siap (STOP)! Profil A aktif. Klik START untuk jalan.";
 
 int  manPWM_L = 0, manPWM_R = 0;
 unsigned long tManualCmd = 0;

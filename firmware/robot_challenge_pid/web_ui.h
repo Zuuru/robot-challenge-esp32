@@ -132,55 +132,55 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Kecepatan Jalan</span><div class="step"><button onclick="step('pw',-0.01)">-</button><span id="l_pw" class="mono">0.30</span><button onclick="step('pw',0.01)">+</button></div></div>
-      <input id="pw" type="range" min="0.20" max="0.55" step="0.01" oninput="sp('pw',this.value)">
-      <div class="sub">Standar: 0.30. Turunkan jika robot sering bablas di tikungan tajam.</div>
+      <div class="row"><span class="lbl">Kecepatan Jalan</span><div class="step"><button onclick="step('pw',-0.01)">-</button><span id="l_pw" class="mono">0.42</span><button onclick="step('pw',0.01)">+</button></div></div>
+      <input id="pw" type="range" min="0.20" max="0.58" step="0.01" oninput="sp('pw',this.value)">
+      <div class="sub">Standar Profil A: 0.42 (dilengkapi Kick-Start otomatis saat baterai melemah).</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Keseimbangan Lurus (Balans)</span><div class="step"><button onclick="step('bal',-0.01)">-</button><span id="l_bal" class="mono">0.05</span><button onclick="step('bal',0.01)">+</button></div></div>
+      <div class="row"><span class="lbl">Keseimbangan Lurus (Balans)</span><div class="step"><button onclick="step('bal',-0.01)">-</button><span id="l_bal" class="mono">0.06</span><button onclick="step('bal',0.01)">+</button></div></div>
       <input id="bal" type="range" min="-0.25" max="0.25" step="0.01" oninput="sp('bal',this.value)">
       <div class="sub">Jika Tes Lurus ② serong ke <b>KANAN</b> naikkan (+). Jika serong <b>KIRI</b> turunkan (-).</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Kekuatan Belok Garis (Kp)</span><div class="step"><button onclick="step('kp',-0.05)">-</button><span id="l_kp" class="mono">0.60</span><button onclick="step('kp',0.05)">+</button></div></div>
+      <div class="row"><span class="lbl">Kekuatan Belok Garis (Kp)</span><div class="step"><button onclick="step('kp',-0.05)">-</button><span id="l_kp" class="mono">0.50</span><button onclick="step('kp',0.05)">+</button></div></div>
       <input id="kp" type="range" min="0.10" max="2.00" step="0.05" oninput="sp('kp',this.value)">
-      <div class="sub">Standar 7-Zona: 0.60. Turunkan ke 0.45–0.55 jika di lurusan masih terasa mengayun.</div>
+      <div class="sub">Standar Profil A: 0.50. Turunkan sedikit jika di lurusan terasa mengayun.</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Balas-Setir / Peredam Zigzag (Kd)</span><div class="step"><button onclick="step('kd',-0.05)">-</button><span id="l_kd" class="mono">1.05</span><button onclick="step('kd',0.05)">+</button></div></div>
+      <div class="row"><span class="lbl">Balas-Setir / Peredam Zigzag (Kd)</span><div class="step"><button onclick="step('kd',-0.05)">-</button><span id="l_kd" class="mono">0.30</span><button onclick="step('kd',0.05)">+</button></div></div>
       <input id="kd" type="range" min="0.00" max="2.50" step="0.05" oninput="sp('kd',this.value)">
-      <div class="sub">Standar 7-Zona: 1.05. Meluruskan sudut bodi otomatis saat kembali dari sensor luar/celah ke tengah!</div>
+      <div class="sub">Standar Profil A: 0.30. Meluruskan sudut bodi otomatis saat masuk kembali ke tengah!</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Koreksi Dini Sensor Tengah (KT)</span><div class="step"><button onclick="step('kt',-0.05)">-</button><span id="l_kt" class="mono">0.45</span><button onclick="step('kt',0.05)">+</button></div></div>
+      <div class="row"><span class="lbl">Koreksi Dini Sensor Tengah (KT)</span><div class="step"><button onclick="step('kt',-0.05)">-</button><span id="l_kt" class="mono">0.05</span><button onclick="step('kt',0.05)">+</button></div></div>
       <input id="kt" type="range" min="0.00" max="1.00" step="0.05" oninput="sp('kt',this.value)">
-      <label class="chk"><input type="checkbox" id="lr" checked onchange="sp('lr',this.checked?1:0)"> <span><b>Kunci Lurus Rata:</b> Kunci roda sama cepat setelah stabil &gt;140ms di tengah B.</span></label>
-      <label class="chk"><input type="checkbox" id="mt" checked onchange="sp('mt',this.checked?1:0)"> <span><b>Poros Sensor Tengah:</b> Koreksi dini sebelum garis jatuh ke celah 1,6 / 1,5 cm.</span></label>
+      <label class="chk"><input type="checkbox" id="lr" onchange="sp('lr',this.checked?1:0)"> <span><b>Kunci Lurus Rata:</b> Kunci roda sama cepat setelah stabil &gt;180ms di tengah B.</span></label>
+      <label class="chk"><input type="checkbox" id="mt" onchange="sp('mt',this.checked?1:0)"> <span><b>Poros Sensor Tengah:</b> Koreksi dini sebelum garis jatuh ke celah 1,6 / 1,5 cm.</span></label>
     </div>
   </div>
 
   <!-- TAB 2: TIKUNGAN & REM PENAHAN -->
   <div id="pn2" class="ctrl hide">
     <div class="card">
-      <div class="row"><span class="lbl">Kecepatan Roda Luar Tikungan</span><div class="step"><button onclick="step('lu',-0.05)">-</button><span id="l_lu" class="mono">0.85</span><button onclick="step('lu',0.05)">+</button></div></div>
-      <input id="lu" type="range" min="0.40" max="1.40" step="0.05" oninput="sp('lu',this.value)">
-      <div class="sub">Standar: 0.85. Turunkan jika robot meluncur terlalu kencang saat membelok tajam.</div>
+      <div class="row"><span class="lbl">Kecepatan Roda Luar Tikungan</span><div class="step"><button onclick="step('lu',-0.05)">-</button><span id="l_lu" class="mono">0.45</span><button onclick="step('lu',0.05)">+</button></div></div>
+      <input id="lu" type="range" min="0.35" max="1.40" step="0.05" oninput="sp('lu',this.value)">
+      <div class="sub">Standar Profil A: 0.45 (otomatis dijaga di atas torsi minimum baterai lemah).</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Tarikan Mundur Roda Dalam</span><div class="step"><button onclick="step('dl',-0.05)">-</button><span id="l_dl" class="mono">0.00</span><button onclick="step('dl',0.05)">+</button></div></div>
+      <div class="row"><span class="lbl">Tarikan Mundur Roda Dalam</span><div class="step"><button onclick="step('dl',-0.05)">-</button><span id="l_dl" class="mono">0.20</span><button onclick="step('dl',0.05)">+</button></div></div>
       <input id="dl" type="range" min="0.00" max="1.00" step="0.05" oninput="sp('dl',this.value)">
-      <div class="sub">Standar: 0.00 (roda dalam diam). Naikkan ke 0.10–0.25 jika belokan U kurang patah.</div>
+      <div class="sub">Standar Profil A: 0.20 (tarik mundur aktif instan saat belok patah). Set 0.00 jika ingin roda dalam diam.</div>
     </div>
 
     <div class="card">
-      <div class="row"><span class="lbl">Lama Rem Penahan Keluar Tikung (ms)</span><div class="step"><button onclick="step('rm',-10)">-</button><span id="l_rm" class="mono">80</span><button onclick="step('rm',10)">+</button></div></div>
+      <div class="row"><span class="lbl">Lama Rem Penahan Keluar Tikung (ms)</span><div class="step"><button onclick="step('rm',-10)">-</button><span id="l_rm" class="mono">120</span><button onclick="step('rm',10)">+</button></div></div>
       <input id="rm" type="range" min="0" max="240" step="10" oninput="sp('rm',this.value)">
-      <div class="sub">Standar: 80 ms. Menghentikan sisa putaran bodi tepat saat garis kembali ke tengah!</div>
+      <div class="sub">Standar Profil A: 120 ms. Menghentikan sisa putaran bodi tepat saat garis kembali ke sensor!</div>
     </div>
 
     <div class="card">
@@ -194,11 +194,11 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <div id="pn3" class="ctrl hide">
     <div class="card">
       <div class="lbl" style="margin-bottom:6px;color:var(--wn)">🧱 Pengaturan Hindar Wall Merah (30 cm)</div>
-      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><span id="l_bdp" class="val mono">18.0</span></div>
+      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><span id="l_bdp" class="val mono">20.0</span></div>
       <input id="bdp" type="range" min="10" max="32" step="0.5" oninput="sp('bdp',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Jarak Aman Sisi Kiri ke Wall (cm)</span><span id="l_spw" class="val mono">12.0</span></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Jarak Aman Sisi Kiri ke Wall (cm)</span><span id="l_spw" class="val mono">15.0</span></div>
       <input id="spw" type="range" min="8" max="20" step="0.5" oninput="sp('spw',this.value)">
-      <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Susur Wall</span><span id="l_wspd" class="val mono">74</span></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Susur Wall</span><span id="l_wspd" class="val mono">78</span></div>
       <input id="wspd" type="range" min="48" max="140" step="2" oninput="sp('wspd',this.value)">
       <div class="row" style="margin-top:8px"><span class="lbl">Kp Wall</span><span id="l_kpw" class="val mono">1.20</span></div>
       <input id="kpw" type="range" min="0.20" max="3.50" step="0.05" oninput="sp('kpw',this.value)">
@@ -246,7 +246,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <!-- SIMPAN PERMANEN & RESET -->
   <div class="actbar">
     <button class="btn pri" onclick="cmd('save')">💾 Simpan Permanen ke Robot</button>
-    <button class="btn no" onclick="if(confirm('Reset ke standar stabil v41?'))cmd('reset')">↺ Reset Standar v41</button>
+    <button class="btn no" onclick="if(confirm('Kembalikan ke standar referensi Profil A?'))cmd('reset')">↺ Reset Profil A</button>
   </div>
 
   <!-- PANDUAN GEJALA KONTEKSTUAL PER TAB -->

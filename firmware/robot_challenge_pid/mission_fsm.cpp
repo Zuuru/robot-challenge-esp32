@@ -6,6 +6,8 @@
 #include "wall_follower.h"
 #include "storage_nvs.h"
 
+static bool p180KeluarGaris = false;
+
 void pindahState(StateMisi next, unsigned long now) {
   stateMisi     = next;
   tStateMulai   = now;
@@ -16,6 +18,9 @@ void pindahState(StateMisi next, unsigned long now) {
     putihSejak       = 0;
     hitamPenuhSejak  = 0;
     finishPutihSejak = 0;
+  }
+  if (next == ST_GENAP_PUTAR_180) {
+    p180KeluarGaris = false;
   }
   if (next == ST_AVOID_WALL_PID) {
     resetWallPID();
@@ -70,22 +75,22 @@ void jalankanMisi(unsigned long now) {
       float g[3];
       bacaGelap(g);
 
-      int base = (int)(SPEED_MAJU * POWER_MANUVER);
+      int base = max((int)PWM_MIN_GERAK + 14, (int)(SPEED_MAJU * POWER_MANUVER));
       int kor  = 0;
       if (g[1] < 0.25f) {
-        if (g[0] > 0.30f && g[2] < 0.10f)      kor = +8;
-        else if (g[2] > 0.30f && g[0] < 0.10f) kor = -8;
+        if (g[0] > 0.30f && g[2] < 0.10f)      kor = +9;
+        else if (g[2] > 0.30f && g[0] < 0.10f) kor = -9;
       }
       setMotor(-(int)((base + kor) * TRIM_KIRI), -(int)((base - kor) * TRIM_KANAN));
 
-      if (belokCabangGanjil && elapsed > 280 && !cabangGanjilKetemu) {
+      if (belokCabangGanjil && elapsed > 260 && !cabangGanjilKetemu) {
         if (g[0] > SISI_ON && g[2] < SISI_OFF) {
           cabangGanjilKetemu = true;
           tCabangKetemu      = now;
         }
       }
 
-      bool cukupCabang = (cabangGanjilKetemu && (now - tCabangKetemu >= 120));
+      bool cukupCabang = (cabangGanjilKetemu && (now - tCabangKetemu >= 105));
       bool cukupWaktu  = (elapsed >= (unsigned long)mundurGanjilMs);
 
       if (cukupCabang || cukupWaktu) {
@@ -109,11 +114,18 @@ void jalankanMisi(unsigned long now) {
       bacaGelap(g);
       putarTempat(-1);
 
-      if ((elapsed >= 220 && g[1] >= TENGAH_ADA) || elapsed >= 850) {
+      bool ketemuCabang = (elapsed >= 200) && (g[1] >= TENGAH_ADA || g[0] >= 0.35f);
+      if (ketemuCabang) {
         arahTerakhir   = -1;
         tKebalCrossbar = now + KEBAL_BALIK_MS;
         pindahState(ST_IKUTI_GARIS, now);
-        if (REM_MS > 0) { remSampai = now + REM_MS; remR(); }
+        if (g[0] >= 0.35f && g[1] < TENGAH_ADA) zonaGaris = ZONA_SENSOR_A;
+        if (REM_MS > 0) { remSampai = now + max(40UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
+      } else if (elapsed >= 1850) {
+        // Jika baterai sangat lemah sehingga putaran belum sampai garis, lanjutkan dengan Eco Search!
+        arahTerakhir   = -1;
+        tKebalCrossbar = now + KEBAL_BALIK_MS;
+        pindahState(ST_CARI_GARIS, now);
       }
       break;
     }
@@ -122,7 +134,7 @@ void jalankanMisi(unsigned long now) {
       subStatusGaris = "AMAN ";
       statusLabelUI  = "MUNDUR JAGA KOTAK";
       if (elapsed < MUNDUR_AMAN_180_MS) {
-        int base = (int)(SPEED_MAJU * POWER_MANUVER);
+        int base = max((int)PWM_MIN_GERAK + 14, (int)(SPEED_MAJU * POWER_MANUVER));
         setMotor(-(int)(base * TRIM_KIRI), -(int)(base * TRIM_KANAN));
       } else {
         remR();
@@ -138,28 +150,51 @@ void jalankanMisi(unsigned long now) {
       statusLabelUI  = "PUTAR 180 DERAJAT";
       if (elapsed < HENTI_BALIK_MS) { stopR(); break; }
 
-      unsigned long tp   = elapsed - HENTI_BALIK_MS;
-      unsigned long t180 = msSudut(180.0f, ARAH_BALIK);
+      unsigned long tp = elapsed - HENTI_BALIK_MS;
+      float g[3];
+      bacaGelap(g);
 
-      if (tp < (unsigned long)(t180 * BALIK_MIN_FRAKSI)) {
+      // Konfirmasi tahap 1: pastikan sensor sudah meninggalkan garis awal dulu
+      if (!p180KeluarGaris) {
+        if ((tp >= 180 && g[0] < 0.08f && g[1] < 0.08f && g[2] < 0.08f) || tp >= 460) {
+          p180KeluarGaris = true;
+        }
         putarTempat(ARAH_BALIK);
         break;
       }
 
-      float g[3];
-      bacaGelap(g);
-      bool ketemu     = (g[1] >= TENGAH_ADA);
-      bool habisWaktu = (tp >= (unsigned long)(t180 * BALIK_MAKS_FRAKSI));
+      // Konfirmasi tahap 2: berputar sampai sensor menangkap garis balik (otomatis adaptif baterai lemah!)
+      unsigned long minPutar = max(400UL, (unsigned long)(msSudut(180.0f, ARAH_BALIK) * 0.55f));
+      if (tp < minPutar) {
+        putarTempat(ARAH_BALIK);
+        break;
+      }
 
-      if (ketemu || habisWaktu) {
+      float gLead = (ARAH_BALIK > 0) ? g[2] : g[0];
+      bool ketemu = (g[1] >= TENGAH_ADA) || (gLead >= 0.28f);
+
+      if (ketemu) {
         arahTerakhir   = ARAH_BALIK;
         tKebalCrossbar = now + KEBAL_BALIK_MS;
         tKebalHindar   = now + 1000;
         setLastMsg("Putar 180 selesai! Melaju pulang di Rute Merah.");
         pindahState(ST_IKUTI_GARIS, now);
-        if (REM_MS > 0) { remSampai = now + REM_MS; remR(); }
+        if (g[1] < TENGAH_ADA) {
+          zonaGaris = (ARAH_BALIK > 0) ? ZONA_SENSOR_C : ZONA_SENSOR_A;
+        }
+        if (REM_MS > 0) { remSampai = now + max(45UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
         break;
       }
+
+      if (tp >= 2600UL) {
+        // Pengaman baterai lemah ekstrem: lanjutkan pencarian hemat daya ke arah putar 180
+        arahTerakhir   = ARAH_BALIK;
+        tKebalCrossbar = now + KEBAL_BALIK_MS;
+        tKebalHindar   = now + 1000;
+        pindahState(ST_CARI_GARIS, now);
+        break;
+      }
+
       putarTempat(ARAH_BALIK);
       break;
     }
@@ -177,8 +212,8 @@ void jalankanMisi(unsigned long now) {
       putarTempat(1);
 
       bool depanAman = (distDepan > batasDepanWall + 9.0f);
-      bool kiriDapat = (distKiri <= 24.0f);
-      if ((elapsed >= 260 && depanAman && kiriDapat) || elapsed >= 560) {
+      bool kiriDapat = (distKiri <= 25.0f);
+      if ((elapsed >= 240 && depanAman && kiriDapat) || elapsed >= 950) {
         remR();
         delay(50);
         pindahState(ST_AVOID_WALL_PID, millis());
@@ -283,7 +318,8 @@ void jalankanMisi(unsigned long now) {
         float g[3]; bacaGelap(g);
         putarTempat(1);
 
-        if ((tTurn >= 150 && g[1] >= TENGAH_ADA) || tTurn >= 720) {
+        bool ketemuGaris = (tTurn >= 140) && (g[1] >= TENGAH_ADA || g[2] >= 0.30f);
+        if (ketemuGaris) {
           obstaclePassCount++;
           tSelesaiAvoid  = now;
           tKebalCrossbar = now + 1200;
@@ -291,7 +327,15 @@ void jalankanMisi(unsigned long now) {
           arahTerakhir   = 1;
           setLastMsg("Wall 30cm #%d dilewati! Kembali ke Line PID stabil.", obstaclePassCount);
           pindahState(ST_IKUTI_GARIS, now);
-          if (REM_MS > 0) { remSampai = now + REM_MS; remR(); }
+          if (g[1] < TENGAH_ADA) zonaGaris = ZONA_SENSOR_C;
+          if (REM_MS > 0) { remSampai = now + max(40UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
+        } else if (tTurn >= 1500) {
+          obstaclePassCount++;
+          tSelesaiAvoid  = now;
+          tKebalCrossbar = now + 1200;
+          tKebalHindar   = now + 1500;
+          arahTerakhir   = 1;
+          pindahState(ST_CARI_GARIS, now);
         }
       }
       break;

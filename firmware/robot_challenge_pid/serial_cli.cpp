@@ -33,7 +33,7 @@ void tampilSetelan() {
                 batasDepanWall, setpointWall, KpWall, KdWall);
   Serial.printf("Misi Kotak   : Push=%dms | MundurGanjil=%dms | 180=%lums\n",
                 pushKotakMs, mundurGanjilMs, msSudut(180.0f, ARAH_BALIK));
-  Serial.println(F("Shortcut v41 : [Spasi]=Run/Stop | n=Kalib 6d | p=Cek Garis | s=Cek US"));
+  Serial.println(F("Shortcut CLI : [Spasi]=Run/Stop | n=Kalib 6d | p=Cek Garis | s=Cek US | f=Cek Profil"));
   Serial.println(F("               t=Tes Lurus 2d | q/e=Balans | z/x=Power | 1/2=Kp | 7/8=Kd"));
   Serial.println(F("               a/d=LuarTikun | j/l=DalamTikun | c/v=Rem | u=Tes180 | w=Debug"));
   Serial.println(F("=============================================================\n"));
@@ -117,6 +117,8 @@ void cekSerial() {
       setLastMsg("Debug Live = %s", debugOn ? "ON" : "OFF");
     } else if (c == 'b' || c == 'B') {
       tampilSetelan();
+    } else if (c == 'f' || c == 'F') {
+      cetakSemuaProfilSerial();
     }
   }
 }

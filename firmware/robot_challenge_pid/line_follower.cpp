@@ -123,7 +123,8 @@ static bool hitungObserver7Zona(const float g[3], unsigned long now) {
     // masuk mantap ke tengah B (>= 55% puncak), agar tidak mental balik ke celah asal!
     if (!sudahTengahPenuh && mentah[1] >= 0.55f * tengahMaks) {
       sudahTengahPenuh = true;
-      float magCS      = (dariZonaLuar ? 0.22f : 0.14f) * (Kd / 1.05f);
+      float skalaKd    = constrain(Kd / 0.50f, 0.35f, 1.40f);
+      float magCS      = (dariZonaLuar ? 0.18f : 0.11f) * skalaKd;
       counterSteerBias = -(float)sisiMasukB * magCS;
       dariZonaLuar     = false;
     }
@@ -244,15 +245,16 @@ static bool hitungObserver7Zona(const float g[3], unsigned long now) {
     dariSisiKeCelah   = false;
     arahDriftTerakhir = (zonaGaris == ZONA_CELAH_BC) ? +1 : -1;
   } else if (zonaGaris == ZONA_SENSOR_A || zonaGaris == ZONA_SENSOR_C) {
-    unsigned long durSisi = now - tZonaMulai;
     bool isKiri = (zonaGaris == ZONA_SENSOR_A);
 
-    // Jika sensor luar tersapu pekat & cepat (<120ms) -> tikungan tajam keluar sensor luar!
-    if (peakGelapSisi >= 0.62f && durSisi < 120) {
+    // INSTANT TURN ENTRY (0 ms jeda lurus!):
+    // Begitu garis benar-benar menyentuh sensor tepi A/C (>= 0.22) lalu keluar ke [0,0,0],
+    // LANGSUNG masuk ZONA_LEPAS (+-3) agar robot seketika berbelok tanpa meluncur lurus!
+    if (peakGelapSisi >= 0.22f) {
       zonaGaris       = isKiri ? ZONA_LEPAS_KIRI : ZONA_LEPAS_KANAN;
       dariSisiKeCelah = false;
     } else {
-      // Selain itu: garis sedang meluncur kembali melintasi Celah Dalam menuju B
+      // Hanya menyerempet rambut tepi (<0.22): beri maks 55ms tanpa mengendurkan setir
       zonaGaris       = isKiri ? ZONA_CELAH_AB : ZONA_CELAH_BC;
       dariSisiKeCelah = true;
     }
@@ -264,27 +266,23 @@ static bool hitungObserver7Zona(const float g[3], unsigned long now) {
       zonaGaris = ZONA_CELAH_BC;
     }
 
-    unsigned long tDiCelah = now - tZonaMulai;
-    if (dariSisiKeCelah) {
-      // Beri waktu 250ms untuk melintasi celah 1.6cm secara landai; jika belum ketemu B -> tikungan tajam!
-      if (tDiCelah >= 250) {
-        zonaGaris       = (zonaGaris == ZONA_CELAH_AB) ? ZONA_LEPAS_KIRI : ZONA_LEPAS_KANAN;
-        tZonaMulai      = now;
-        dariSisiKeCelah = false;
+    unsigned long tDiCelah   = now - tZonaMulai;
+    unsigned long batasLepas = dariSisiKeCelah ? 55UL : 175UL;
+    if (tDiCelah >= batasLepas) {
+      bool keKiri = (zonaGaris == ZONA_CELAH_AB);
+      if (!dariSisiKeCelah && arahTerakhir != 0) {
+        keKiri = (arahTerakhir < 0);
       }
-    } else {
-      if (!probeCelahDibalik && tDiCelah >= 200) {
-        zonaGaris         = (zonaGaris == ZONA_CELAH_AB) ? ZONA_CELAH_BC : ZONA_CELAH_AB;
-        arahDriftTerakhir = (zonaGaris == ZONA_CELAH_BC) ? +1 : -1;
-        probeCelahDibalik = true;
-      }
+      zonaGaris       = keKiri ? ZONA_LEPAS_KIRI : ZONA_LEPAS_KANAN;
+      tZonaMulai      = now;
+      dariSisiKeCelah = false;
     }
   }
 
   // Tetapkan posGarisCm sesuai zona aktif saat [0, 0, 0]
   switch (zonaGaris) {
-    case ZONA_CELAH_AB:    posGarisCm = POS_GAP_AB_CM; break;
-    case ZONA_CELAH_BC:    posGarisCm = POS_GAP_BC_CM; break;
+    case ZONA_CELAH_AB:    posGarisCm = dariSisiKeCelah ? -2.10f : POS_GAP_AB_CM; break;
+    case ZONA_CELAH_BC:    posGarisCm = dariSisiKeCelah ? +2.05f : POS_GAP_BC_CM; break;
     case ZONA_LEPAS_KIRI:  posGarisCm = POS_OUT_L_CM;  arahTerakhir = -1; break;
     case ZONA_LEPAS_KANAN: posGarisCm = POS_OUT_R_CM;  arahTerakhir = +1; break;
     default:               posGarisCm = 0.0f;          break;
@@ -369,12 +367,12 @@ void prosesIkutiGaris(unsigned long now) {
   }
   hitamPenuhSejak = 0;
 
-  // 5. Cek Titik FINISH (Garis habis setelah 2 kotak & 2x obstacle selesai, bukan sedang tikung tajam)
+  // 5. Cek Titik FINISH (HANYA setelah 2 kotak & 2x obstacle selesai, dari posisi lurus/tengah)
+  bool dariLurusTengah = (zonaGaris == ZONA_TENGAH_B || zonaGaris == ZONA_CELAH_AB || zonaGaris == ZONA_CELAH_BC);
   if (semuaPutih && stopDiFinish && hitCount >= 2 && obstaclePassCount >= 2 &&
-      (now - tSelesaiAvoid > 500) && !sedangTikungTajam) {
+      (now - tSelesaiAvoid > 800) && !sedangTikungTajam && dariLurusTengah) {
     if (finishPutihSejak == 0) finishPutihSejak = now;
-    // Tunggu 220ms (~4.5 cm) agar celah buta 1.5 cm tidak salah dikira garis Finish
-    if (now - finishPutihSejak >= 220) {
+    if (now - finishPutihSejak >= 260) {
       remR();
       delay(80);
       stopR();
@@ -416,8 +414,8 @@ void prosesIkutiGaris(unsigned long now) {
   }
   arahTikung = 0;
 
-  // Pengaman jika tertahan di celah putih terlalu lama (> 650ms tanpa menyentuh sensor manapun)
-  if (semuaPutih && (now - tZonaMulai >= 650)) {
+  // Pengaman jika tertahan di celah putih (> 320ms) -> masuk pencarian hemat daya
+  if (semuaPutih && (now - tZonaMulai >= 320)) {
     pindahState(ST_CARI_GARIS, now);
     return;
   }
@@ -461,25 +459,77 @@ void prosesIkutiGaris(unsigned long now) {
   terapkan(keluaran);
 }
 
+// ============================================================================
+//     ECO PULSE-AND-COAST SEARCH: HEMAT BATERAI & ANTI-MACET TANPA AUTO-STOP
+// ============================================================================
 void prosesCariGaris(unsigned long now, unsigned long elapsed) {
-  subStatusGaris = "CARI ";
-  statusLabelUI  = "CARI GARIS HILANG";
-  if (garisTerlihat()) {
+  // Pantau 3 sensor secara kontinu (baik saat denyut ON maupun meluncur 0 PWM OFF!)
+  float g[3];
+  bacaGelap(g);
+  if ((g[0] + g[1] + g[2]) > SUM_ADA) {
     pindahState(ST_IKUTI_GARIS, now);
-    if (REM_MS > 0) { remSampai = now + (unsigned long)(REM_MS * 70 / 100); remR(); }
+    // Sinkronkan zona awal ke sensor yang pertama kali menemukan garis kembali
+    if (g[0] >= SISI_ON && g[1] < TENGAH_ADA) {
+      zonaGaris    = ZONA_SENSOR_A;
+      arahTerakhir = -1;
+    } else if (g[2] >= SISI_ON && g[1] < TENGAH_ADA) {
+      zonaGaris    = ZONA_SENSOR_C;
+      arahTerakhir = +1;
+    } else {
+      zonaGaris = ZONA_TENGAH_B;
+    }
+    if (REM_MS > 0) {
+      remSampai = now + max(35UL, (unsigned long)(REM_MS * 55 / 100));
+      remR();
+    }
+    setLastMsg("Jalur ditemukan kembali! Melanjutkan navigasi.");
     return;
   }
-  int base = (int)(SPEED_MAJU * POWER_CARI);
-  int vK   = (int)(base * TRIM_KIRI);
-  int vR   = (int)(base * TRIM_KANAN);
-  int arah = (arahTerakhir == 0) ? 1 : arahTerakhir;
-  if (elapsed < (unsigned long)HILANG_MAKS_MS) {
-    if (arah > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
-  } else if (elapsed < (unsigned long)(3 * HILANG_MAKS_MS)) {
-    if (arah > 0) setMotor(-vK, vR); else setMotor(vK, -vR);
+
+  // Arah utama pencarian mengikuti memori posisi garis terakhir yang terlihat
+  int arahUtama = (arahTerakhir != 0) ? arahTerakhir : ((arahDriftTerakhir != 0) ? arahDriftTerakhir : 1);
+
+  // Siklus Pulse-and-Coast: 85ms ON + 115ms OFF (awal) / 165ms OFF (hemat daya lanjut)
+  unsigned long offMs    = (elapsed < 6800UL) ? CARI_OFF_DEKAT : CARI_OFF_HEMAT;
+  unsigned long periodMs = CARI_ON_MS + offMs;
+  bool          pulseOn  = ((elapsed % periodMs) < CARI_ON_MS);
+
+  unsigned long cyc = elapsed % 6800UL;
+  if (cyc < 2400UL) {
+    subStatusGaris = "CARI1";
+    statusLabelUI  = (arahUtama < 0) ? "CARI JALUR (KIRI)" : "CARI JALUR (KANAN)";
+  } else if (cyc < 5400UL) {
+    subStatusGaris = "CARI2";
+    statusLabelUI  = "SAPU BALIK HEMAT";
+  } else if (cyc < 6200UL) {
+    subStatusGaris = "CARI3";
+    statusLabelUI  = "LURUSKAN ARAH";
   } else {
+    subStatusGaris = "MAJU~";
+    statusLabelUI  = "MAJU CARI JALUR";
+  }
+
+  // Fase meluncur bebas arus (0 PWM = hemat baterai ~55-65% & cegah motor panas)
+  if (!pulseOn) {
     stopR();
-    robotAktif = false;
-    setLastMsg("Garis hilang terlalu lama -> STOP pengaman.");
+    return;
+  }
+
+  // Fase denyut bertenaga (otomatis mendapat Kick-Start 28ms dari setMotor di baterai lemah!)
+  int vK = max((int)ceilf(minPwmKiri())  + 8, (int)(PWM_CARI_PULSE * TRIM_KIRI));
+  int vR = max((int)ceilf(minPwmKanan()) + 8, (int)(PWM_CARI_PULSE * TRIM_KANAN));
+
+  if (cyc < 2400UL) {
+    // Tahap 1 (0 - 2.4 dtk): Sapu ke arah garis terakhir terlihat
+    if (arahUtama > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
+  } else if (cyc < 5400UL) {
+    // Tahap 2 (2.4 - 5.4 dtk): Sapu balik cek sisi seberang (tikungan S)
+    if (arahUtama > 0) setMotor(-vK, vR); else setMotor(vK, -vR);
+  } else if (cyc < 6200UL) {
+    // Tahap 3A (5.4 - 6.2 dtk): Kembalikan hadap bodi ke arah koridor utama
+    if (arahUtama > 0) setMotor(vK, -vR); else setMotor(-vK, vR);
+  } else {
+    // Tahap 3B (6.2 - 6.8 dtk): Maju tipis berdenyut menyusuri jalur terakhir, lalu ulangi siklus!
+    setMotor(vK, vR);
   }
 }
