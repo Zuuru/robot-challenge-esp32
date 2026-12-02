@@ -51,13 +51,21 @@ static void handleStatus() {
 
 // Payload /config hanya dipanggil saat halaman dibuka atau saat rev berubah
 static void handleConfig() {
-  char json[540];
+  float pwA = 0, kpA = 0, kdA = 0;
+  float pwB = 0, kpB = 0, kdB = 0;
+  float pwC = 0, kpC = 0, kdC = 0;
+  bool adaA = profilRingkasan('A', pwA, kpA, kdA);
+  bool adaB = profilRingkasan('B', pwB, kpB, kdB);
+  bool adaC = profilRingkasan('C', pwC, kpC, kdC);
+
+  char json[720];
   snprintf(json, sizeof(json),
     "{\"rev\":%lu,\"pw\":%.2f,\"bal\":%.2f,\"kp\":%.2f,\"kd\":%.2f,\"kt\":%.2f,"
     "\"lr\":%d,\"mt\":%d,\"lu\":%.2f,\"dl\":%.2f,\"rm\":%d,\"mkf\":%.2f,"
     "\"bdp\":%.1f,\"tout\":%d,\"tpas\":%d,\"spw\":%.1f,\"wspd\":%d,\"kpw\":%.2f,\"kdw\":%.2f,"
     "\"tpush\":%d,\"tmund\":%d,\"mdk\":%.2f,\"bcab\":%d,\"sfin\":%d,"
-    "\"prof\":[%d,%d,%d]}",
+    "\"prof\":[%d,%d,%d],"
+    "\"pinfo\":[\"pw:%.2f kp:%.2f kd:%.2f\",\"pw:%.2f kp:%.2f kd:%.2f\",\"pw:%.2f kp:%.2f kd:%.2f\"]}",
     (unsigned long)configRev,
     POWER_GARIS, BALANS, Kp, Kd, KT,
     LURUS_RATA ? 1 : 0, MODE_TENGAH ? 1 : 0,
@@ -65,7 +73,8 @@ static void handleConfig() {
     batasDepanWall, avoidOutMs, avoidPassMs, setpointWall, wallSpeed, KpWall, KdWall,
     pushKotakMs, mundurGanjilMs, MS_DER_KANAN,
     belokCabangGanjil ? 1 : 0, stopDiFinish ? 1 : 0,
-    profilAda('A') ? 1 : 0, profilAda('B') ? 1 : 0, profilAda('C') ? 1 : 0
+    adaA ? 1 : 0, adaB ? 1 : 0, adaC ? 1 : 0,
+    pwA, kpA, kdA, pwB, kpB, kdB, pwC, kpC, kdC
   );
   webServer.send(200, "application/json", json);
 }
@@ -160,7 +169,8 @@ static void handleCmd() {
 static void handleProfile() {
   String a = webServer.arg("a");
   String s = webServer.arg("s");
-  char slot = (s.length() > 0) ? s.charAt(0) : 'A';
+  char slot = (s.length() > 0) ? toupper(s.charAt(0)) : 'A';
+  if (slot != 'A' && slot != 'B' && slot != 'C') slot = 'A';
   if      (a == "save")  simpanProfil(slot);
   else if (a == "load")  muatProfil(slot);
   else if (a == "clear") hapusProfil(slot);

@@ -333,10 +333,14 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     <div class="card">
       <div class="lbl" style="margin-bottom:6px">💾 Slot Profil Eksperimen (A / B / C)</div>
       <div class="opt-note" style="margin-bottom:8px">
-        <b>📌 Dipakai ketika:</b> Ingin menyimpan beberapa resep setelan berbeda (misal Profil A aman &amp; stabil, Profil B cepat).<br>
-        <b>💡 Sebaiknya:</b> Simpan setelan yang sudah stabil ke <b>Profil A</b> terlebih dahulu sebelum bereksperimen di <b>Profil B/C</b>.
+        <b>📌 Dipakai ketika:</b> Ingin menyimpan hingga 3 resep setelan berbeda (misal Profil A pelan aman, Profil B ngebut, Profil C baterai lemah) untuk coba-coba.<br>
+        <b>💡 Bedanya dengan &quot;Simpan Permanen ke Robot&quot;:</b><br>
+        • <b>Simpan di Profil A/B/C:</b> Menyimpan setelan ke <i>laci eksperimen</i>. Klik <b>Muat</b> hanya memuat ke RAM sementara untuk tes jalan <b>tanpa merusak setelan utama</b>.<br>
+        • <b>Simpan Permanen ke Robot (Flash Utama):</b> Menjadikan setelan aktif sekarang sebagai <b>setelan default saat robot dinyalakan ulang</b>.
       </div>
-      <div id="profList" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div id="profList" style="display:flex;flex-direction:column;gap:6px">
+        <div class="sub">Memuat daftar profil...</div>
+      </div>
     </div>
 
     <div class="card">
@@ -407,7 +411,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <script>
-let isRun=false, isMan=false, curRev=0, busyReq=false, pollTmr=null, slTmr=null, manTmr=null, toastTmr=null;
+let isRun=false, isMan=false, curRev=0, activeProf='', busyReq=false, pollTmr=null, slTmr=null, manTmr=null, toastTmr=null;
 const GUIDES={
   1:[
     '<b>Wajib sebelum jalan:</b> Tekan <b>① Kalibrasi Garis (6d)</b> dan geser sensor di atas garis hitam & putih agar bar Putih=0% dan Hitam=&gt;80%.',
@@ -505,15 +509,22 @@ async function loadConfig(){
     });
     ['lr','mt','bcab','sfin'].forEach(k=>{if(c[k]!==undefined){const el=document.getElementById(k);if(el)el.checked=!!c[k];}});
     if(c.prof){
-      document.getElementById('profList').innerHTML=['A','B','C'].map((s,idx)=>`
-        <div class="row" style="background:var(--bg);border:1px solid var(--bd);padding:8px 10px;border-radius:8px">
-          <div><b>Profil ${s}</b> <span class="sub">${c.prof[idx]?'✅ Tersimpan':'⬜ Kosong'}</span></div>
-          <div style="display:flex;gap:5px">
-            <button class="btn" style="padding:5px 8px" onclick="prof('save','${s}')">Simpan</button>
-            <button class="btn pri" style="padding:5px 8px" ${c.prof[idx]?'':'disabled'} onclick="prof('load','${s}')">Muat</button>
-            <button class="btn no" style="padding:5px 8px" ${c.prof[idx]?'':'disabled'} onclick="prof('clear','${s}')">Hapus</button>
+      document.getElementById('profList').innerHTML=['A','B','C'].map((s,idx)=>{
+        const ada=!!c.prof[idx];
+        const info=(ada&&c.pinfo&&c.pinfo[idx])?c.pinfo[idx]:'';
+        const akt=(ada&&activeProf===s)?' <span class="pill sig" style="font-size:10px;padding:1px 6px">AKTIF</span>':'';
+        return `<div class="row" style="background:var(--bg);border:1px solid ${activeProf===s?'var(--ok)':'var(--bd)'};padding:8px 10px;border-radius:8px">
+          <div>
+            <div><b>Profil ${s}</b>${akt} <span class="sub">${ada?'✅ Tersimpan':'⬜ Kosong'}</span></div>
+            ${info?`<div class="sub mono" style="font-size:10.5px">${info}</div>`:''}
           </div>
-        </div>`).join('');
+          <div style="display:flex;gap:5px;flex-shrink:0">
+            <button class="btn" style="padding:5px 8px" onclick="prof('save','${s}')">${ada?'Timpa':'Simpan'}</button>
+            <button class="btn pri" style="padding:5px 8px" ${ada?'':'disabled'} onclick="prof('load','${s}')">Muat</button>
+            <button class="btn no" style="padding:5px 8px" ${ada?'':'disabled'} onclick="prof('clear','${s}')">Hapus</button>
+          </div>
+        </div>`;
+      }).join('');
     }
   }catch(e){}
 }
@@ -576,11 +587,17 @@ async function cmd(c){
 }
 
 async function prof(act,slot){
+  if(act==='clear' && !confirm('Hapus setelan di Profil '+slot+'?')) return;
   busyReq=true;
+  showToast('Memproses Profil '+slot+'...');
   try{
-    const res=await fetchJSON('/profile?a='+act+'&s='+slot,{method:'POST'},2000,1);
+    const res=await fetchJSON('/profile?a='+encodeURIComponent(act)+'&s='+encodeURIComponent(slot),{method:'POST'},2000,1);
+    if(act==='save' || act==='load') activeProf=slot;
+    else if(act==='clear' && activeProf===slot) activeProf='';
+    document.getElementById('msgBar').textContent=res.msg||'OK';
     showToast('✓ '+res.msg);
-    curRev=0; loadConfig();
+    curRev=0;
+    await loadConfig();
   }catch(e){showToast('✕ Gagal akses profil!',false);}
   finally{busyReq=false;}
 }

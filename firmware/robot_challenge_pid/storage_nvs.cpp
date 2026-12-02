@@ -173,15 +173,31 @@ void resetKeDefaultV41() {
 
 bool profilAda(char slot) {
   Preferences p;
-  p.begin(profNS(slot), true);
+  if (!p.begin(profNS(slot), true)) return false;
   bool ada = p.isKey("pw");
+  p.end();
+  return ada;
+}
+
+bool profilRingkasan(char slot, float &pw, float &kp, float &kd) {
+  Preferences p;
+  if (!p.begin(profNS(slot), true)) return false;
+  bool ada = p.isKey("pw");
+  if (ada) {
+    pw = p.getFloat("pw", POWER_GARIS);
+    kp = p.getFloat("kp", Kp);
+    kd = p.getFloat("kd", Kd);
+  }
   p.end();
   return ada;
 }
 
 void simpanProfil(char slot) {
   Preferences p;
-  p.begin(profNS(slot), false);
+  if (!p.begin(profNS(slot), false)) {
+    setLastMsg("Gagal membuka memori Profil %c!", slot);
+    return;
+  }
   p.putFloat("pw", POWER_GARIS); p.putFloat("bal", BALANS); p.putFloat("mkf", MIN_KANAN_FAKTOR);
   p.putFloat("kp", Kp); p.putFloat("kd", Kd); p.putFloat("kt", KT);
   p.putBool("mt", MODE_TENGAH); p.putBool("lr", LURUS_RATA);
@@ -192,7 +208,8 @@ void simpanProfil(char slot) {
   p.putInt("tpush", pushKotakMs); p.putInt("tmund", mundurGanjilMs); p.putFloat("mdk", MS_DER_KANAN);
   p.putBool("bcab", belokCabangGanjil); p.putBool("sfin", stopDiFinish);
   p.end();
-  setLastMsg("Profil %c disimpan ke Flash!", slot);
+  bumpConfigRev();
+  setLastMsg("Profil %c disimpan ke laci eksperimen!", slot);
 }
 
 void muatProfil(char slot) {
@@ -235,8 +252,10 @@ void muatProfil(char slot) {
 
 void hapusProfil(char slot) {
   Preferences p;
-  p.begin(profNS(slot), false);
-  p.clear();
-  p.end();
+  if (p.begin(profNS(slot), false)) {
+    p.clear();
+    p.end();
+  }
+  bumpConfigRev();
   setLastMsg("Profil %c dihapus.", slot);
 }
