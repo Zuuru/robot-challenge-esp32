@@ -19,7 +19,12 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   .pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sf);border:1px solid var(--bd);color:var(--ac)}
   .pill.sig{color:var(--ok)}
   .mono{font-family:ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
-  .sub{font-size:11.5px;color:var(--mt);margin-top:2px;line-height:1.35}
+  .sub{font-size:11.5px;color:var(--mt);margin-top:2px;line-height:1.4}
+  .sub b{color:var(--tx)}
+  .opt-note{background:var(--bg);border-left:3px solid var(--ac);border-radius:0 7px 7px 0;padding:6px 8px;margin-top:6px;font-size:11.2px;color:var(--mt);line-height:1.45}
+  .opt-note b{color:var(--tx)}
+  .opt-note.ok{border-left-color:var(--ok)}
+  .opt-note.wn{border-left-color:var(--wn)}
   .btn-run{border:0;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:var(--ok);min-width:84px}
   .btn-run.stop{background:var(--no)}
   .btn-run:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
@@ -107,6 +112,16 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     <div class="card"><div class="row"><span class="lbl">Sensor Kiri (Off)</span><span id="vUK" class="val mono" style="color:var(--mt)">BYPASS</span></div></div>
   </div>
 
+  <details>
+    <summary style="color:var(--ac);font-weight:600">📖 Cara Membaca Angka Sensor di Atas (Klik untuk buka) <span>▾</span></summary>
+    <ul class="guide">
+      <li><b>Kiri / Tengah / Kanan (0%–100%):</b> Seberapa gelap lantai di bawah sensor. <b>0%–15% = Putih</b>, <b>&gt;60% (kuning) = Garis Hitam</b>.</li>
+      <li><b>Sensor Depan:</b> Jarak hidung mobil ke dinding/box di depan. <b>LAPANG</b> berarti tidak ada halangan dekat.</li>
+      <li><b>PWM (Kiri/Kanan):</b> Tenaga putaran motor saat ini (positif = maju, negatif = mundur, 0 = diam).</li>
+      <li><b>Kotak &amp; Wall (#0/2):</b> Penghitung kotak yang sudah didorong dan wall 30cm yang dilewati. Klik <b>↺ Ulang Misi (0)</b> untuk mengulang hitungan dari 0.</li>
+    </ul>
+  </details>
+
   <div class="row">
     <span id="msgBar" class="sub" style="color:var(--wn);flex:1">Menghubungkan ke ESP32...</span>
     <button class="btn" style="padding:5px 10px;font-size:11.5px" onclick="cmd('rmisi')">↺ Ulang Misi (0)</button>
@@ -128,38 +143,69 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
         <button class="btn wrn" onclick="cmd('cal')">① Kalibrasi Garis (6d)</button>
         <button class="btn" onclick="cmd('teslurus')">② Tes Jalan Lurus (2d)</button>
       </div>
-      <div class="sub">① Geser robot di atas hitam & putih 6 detik. ② Taruh di lantai kosong untuk cek lurus tanpa garis.</div>
+      <div class="opt-note wn">
+        <b>① Kalibrasi Garis (6d):</b><br>
+        • <b>📌 Dipakai ketika:</b> Baru menyalakan robot, pindah lokasi/cahaya lampu, atau ganti arena.<br>
+        • <b>💡 Sebaiknya:</b> <b>Wajib dilakukan di awal!</b> Tekan lalu geser sensor depan bolak-balik di atas hitam &amp; putih selama 6 detik sampai Putih = <b>0%</b> dan Hitam = <b>&gt;80%</b>.<br><br>
+        <b>② Tes Jalan Lurus (2d):</b><br>
+        • <b>📌 Dipakai ketika:</b> Mobil di jalan lurus terasa selalu miring/condong ke satu sisi.<br>
+        • <b>💡 Sebaiknya:</b> Taruh di lantai kosong tanpa garis lalu tekan. Jika serong kanan naikkan <b>Balans (+)</b>, jika serong kiri turunkan <b>Balans (-)</b>.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Kecepatan Jalan</span><div class="step"><button onclick="step('pw',-0.01)">-</button><span id="l_pw" class="mono">0.30</span><button onclick="step('pw',0.01)">+</button></div></div>
       <input id="pw" type="range" min="0.20" max="0.55" step="0.01" oninput="sp('pw',this.value)">
-      <div class="sub">Standar: 0.30. Turunkan jika robot sering bablas di tikungan tajam.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Baterai baru dicas penuh (mobil terlalu ngebut/bablas di tikungan) atau baterai mulai lemah (mobil terasa pelan/berat).<br>
+        <b>💡 Sebaiknya:</b> Standar aman <b>0.30–0.36</b>. Turunkan ke <b>0.26–0.30</b> bila sering bablas di tikungan tajam; naikkan ke <b>0.38–0.44</b> hanya jika jalur sudah stabil.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Keseimbangan Lurus (Balans)</span><div class="step"><button onclick="step('bal',-0.01)">-</button><span id="l_bal" class="mono">0.05</span><button onclick="step('bal',0.01)">+</button></div></div>
       <input id="bal" type="range" min="-0.25" max="0.25" step="0.01" oninput="sp('bal',this.value)">
-      <div class="sub">Jika Tes Lurus ② serong ke <b>KANAN</b> naikkan (+). Jika serong <b>KIRI</b> turunkan (-).</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Saat diuji dengan tombol <b>② Tes Jalan Lurus</b> di lantai kosong, mobil melenceng sendiri ke kiri atau ke kanan.<br>
+        <b>💡 Sebaiknya:</b> Jika serong ke <b>KANAN</b> naikkan <b>(+)</b> bertahap (+0.02); jika serong ke <b>KIRI</b> turunkan <b>(-)</b> sampai jalan lurus tanpa garis.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Kekuatan Belok Garis (Kp)</span><div class="step"><button onclick="step('kp',-0.05)">-</button><span id="l_kp" class="mono">0.60</span><button onclick="step('kp',0.05)">+</button></div></div>
       <input id="kp" type="range" min="0.10" max="2.00" step="0.05" oninput="sp('kp',this.value)">
-      <div class="sub">Standar 7-Zona: 0.60. Turunkan ke 0.45–0.55 jika di lurusan masih terasa mengayun.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Mobil mengayun/zigzag kiri-kanan di lurusan, atau kurang cepat berbelok saat garis bergeser ke sensor pinggir.<br>
+        <b>💡 Sebaiknya:</b> Standar 7-Zona <b>0.55–0.60</b>. Turunkan ke <b>0.45–0.50</b> jika masih mengayun di lurusan; naikkan ke <b>0.70–0.85</b> jika kurang responsif di tikungan lengkung.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Balas-Setir / Peredam Zigzag (Kd)</span><div class="step"><button onclick="step('kd',-0.05)">-</button><span id="l_kd" class="mono">1.05</span><button onclick="step('kd',0.05)">+</button></div></div>
       <input id="kd" type="range" min="0.00" max="2.50" step="0.05" oninput="sp('kd',this.value)">
-      <div class="sub">Standar 7-Zona: 1.05. Meluruskan sudut bodi otomatis saat kembali dari sensor luar/celah ke tengah!</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Mobil memantul kiri-kanan (sensor Kiri &harr; Kanan) setelah kembali ke Tengah, atau bodi bergetar halus.<br>
+        <b>💡 Sebaiknya:</b> Standar 7-Zona <b>0.75–1.05</b>. Naikkan ke <b>1.15–1.35</b> jika masih memantul melewati garis tengah; turunkan jika setir terasa kaku/bergetar.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Koreksi Dini Sensor Tengah (KT)</span><div class="step"><button onclick="step('kt',-0.05)">-</button><span id="l_kt" class="mono">0.45</span><button onclick="step('kt',0.05)">+</button></div></div>
       <input id="kt" type="range" min="0.00" max="1.00" step="0.05" oninput="sp('kt',this.value)">
-      <label class="chk"><input type="checkbox" id="lr" checked onchange="sp('lr',this.checked?1:0)"> <span><b>Kunci Lurus Rata:</b> Kunci roda sama cepat setelah stabil &gt;140ms di tengah B.</span></label>
-      <label class="chk"><input type="checkbox" id="mt" checked onchange="sp('mt',this.checked?1:0)"> <span><b>Poros Sensor Tengah:</b> Koreksi dini sebelum garis jatuh ke celah 1,6 / 1,5 cm.</span></label>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Garis masih di bawah sensor Tengah tetapi mulai bergeser ke celah kosong kiri/kanan (1,6 / 1,5 cm).<br>
+        <b>💡 Sebaiknya:</b> Standar <b>0.45</b>. Turunkan ke <b>0.25–0.35</b> jika di lurusan masih terasa goyang; naikkan ke <b>0.55–0.65</b> agar posisi lebih cepat ditahan di tengah.
+      </div>
+      <label class="chk"><input type="checkbox" id="lr" checked onchange="sp('lr',this.checked?1:0)"> <span><b>Kunci Lurus Rata</b></span></label>
+      <div class="opt-note ok">
+        <b>📌 Dipakai ketika:</b> Menginginkan kedua roda berputar sama cepat saat mobil sudah tenang di tengah garis B.<br>
+        <b>💡 Sebaiknya:</b> <b>Selalu centang (ON)</b> agar jalan lurus tidak terganggu koreksi kecil.
+      </div>
+      <label class="chk"><input type="checkbox" id="mt" checked onchange="sp('mt',this.checked?1:0)"> <span><b>Poros Sensor Tengah</b></span></label>
+      <div class="opt-note ok">
+        <b>📌 Dipakai ketika:</b> Ingin mengoreksi posisi lebih dini sebelum garis jatuh ke celah kosong antar sensor.<br>
+        <b>💡 Sebaiknya:</b> <b>Selalu centang (ON)</b> untuk menjaga garis tetap di tengah sensor B.
+      </div>
     </div>
   </div>
 
@@ -168,25 +214,37 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     <div class="card">
       <div class="row"><span class="lbl">Kecepatan Roda Luar Tikungan</span><div class="step"><button onclick="step('lu',-0.05)">-</button><span id="l_lu" class="mono">0.85</span><button onclick="step('lu',0.05)">+</button></div></div>
       <input id="lu" type="range" min="0.40" max="1.40" step="0.05" oninput="sp('lu',this.value)">
-      <div class="sub">Standar: 0.85. Turunkan jika robot meluncur terlalu kencang saat membelok tajam.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Mobil melebar/meluncur terlalu kencang di tikungan tajam, atau terlalu lambat berputar di belokan 90°.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>0.85</b>. Turunkan ke <b>0.65–0.75</b> bila terlalu liar/bablas; naikkan ke <b>0.95–1.10</b> bila lambat berbelok.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Tarikan Mundur Roda Dalam</span><div class="step"><button onclick="step('dl',-0.05)">-</button><span id="l_dl" class="mono">0.00</span><button onclick="step('dl',0.05)">+</button></div></div>
       <input id="dl" type="range" min="0.00" max="1.00" step="0.05" oninput="sp('dl',this.value)">
-      <div class="sub">Standar: 0.00 (roda dalam diam). Naikkan ke 0.10–0.25 jika belokan U kurang patah.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Belokan U atau tikungan tajam masih terlalu lebar saat roda dalam hanya diam (`0.00`).<br>
+        <b>💡 Sebaiknya:</b> Standar <b>0.00</b>. Naikkan ke <b>0.10–0.25</b> hanya jika belokan U kurang patah dan butuh putaran di tempat.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Lama Rem Penahan Keluar Tikung (ms)</span><div class="step"><button onclick="step('rm',-10)">-</button><span id="l_rm" class="mono">80</span><button onclick="step('rm',10)">+</button></div></div>
       <input id="rm" type="range" min="0" max="240" step="10" oninput="sp('rm',this.value)">
-      <div class="sub">Standar: 80 ms. Menghentikan sisa putaran bodi tepat saat garis kembali ke tengah!</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Keluar dari tikungan tajam bodi mobil masih kelewat jauh/goyang karena sisa putaran.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>80 ms</b>. Naikkan ke <b>100–130 ms</b> bila keluar tikungan kebablasan; turunkan ke <b>40–60 ms</b> bila rem terasa terlalu kasar.
+      </div>
     </div>
 
     <div class="card">
       <div class="row"><span class="lbl">Faktor Tenaga Awal Roda Kanan</span><div class="step"><button onclick="step('mkf',-0.05)">-</button><span id="l_mkf" class="mono">1.00</span><button onclick="step('mkf',0.05)">+</button></div></div>
       <input id="mkf" type="range" min="0.60" max="1.40" step="0.05" oninput="sp('mkf',this.value)">
-      <div class="sub">Naikkan jika roda kanan terasa lebih berat berputar di kecepatan pelan.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Roda kanan sering macet/tidak berputar saat berjalan pelan atau saat baterai melemah.<br>
+        <b>💡 Sebaiknya:</b> Biarkan <b>1.00</b> jika normal; naikkan ke <b>1.10–1.20</b> bila roda kanan terasa lebih berat dibanding roda kiri.
+      </div>
     </div>
   </div>
 
@@ -197,15 +255,39 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
       <div class="sub" style="margin-bottom:8px">Trapesium US Depan (tanpa US Kiri): berangkat belok <b>KIRI</b> luar arena, balik belok <b>KANAN</b> luar arena.</div>
       <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><div class="step"><button onclick="step('bdp',-0.5)">-</button><span id="l_bdp" class="mono">18.0</span><button onclick="step('bdp',0.5)">+</button></div></div>
       <input id="bdp" type="range" min="10" max="32" step="0.5" oninput="sp('bdp',this.value)">
+      <div class="opt-note wn">
+        <b>📌 Dipakai ketika:</b> Hidung robot menabrak atau menyerempet sudut depan wall 30cm karena telat belok, atau belok terlalu jauh.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>18.0 cm</b>. Naikkan ke <b>20–24 cm</b> bila menyerempet depan wall; turunkan ke <b>14–16 cm</b> bila terlalu cepat menghindar.
+      </div>
+
       <div class="row" style="margin-top:8px"><span class="lbl">Durasi Buka Keluar Arena (ms)</span><div class="step"><button onclick="step('tout',-20)">-</button><span id="l_tout" class="mono">620</span><button onclick="step('tout',20)">+</button></div></div>
       <input id="tout" type="range" min="250" max="1500" step="20" oninput="sp('tout',this.value)">
+      <div class="opt-note wn">
+        <b>📌 Dipakai ketika:</b> Bodi samping robot menyerempet sisi wall 30cm atau bukaan trapesium terlalu lebar ke luar arena.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>620 ms</b>. Tambah +40–80 ms bila menyenggol sisi wall; kurangi -40–60 ms bila terlalu melebar.
+      </div>
+
       <div class="row" style="margin-top:8px"><span class="lbl">Durasi Lurus Lewati Wall 30cm (ms)</span><div class="step"><button onclick="step('tpas',-25)">-</button><span id="l_tpas" class="mono">950</span><button onclick="step('tpas',25)">+</button></div></div>
       <input id="tpas" type="range" min="400" max="2200" step="25" oninput="sp('tpas',this.value)">
+      <div class="opt-note wn">
+        <b>📌 Dipakai ketika:</b> Saat serong masuk kembali ke garis, roda belakang masih menyenggol sisi belakang wall 30cm.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>950 ms</b>. Naikkan ke <b>1050–1200 ms</b> bila menyenggol belakang wall; turunkan bila terlalu jauh melewati wall.
+      </div>
+
       <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Manuver Hindar</span><div class="step"><button onclick="step('wspd',-2)">-</button><span id="l_wspd" class="mono">78</span><button onclick="step('wspd',2)">+</button></div></div>
       <input id="wspd" type="range" min="48" max="140" step="2" oninput="sp('wspd',this.value)">
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Gerakan memutari wall terasa terlalu pelan (baterai lemah) atau terlalu cepat/liar.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>78</b>. Jaga di kisaran <b>72–88</b> agar durasi `tout` dan `tpas` konsisten.
+      </div>
+
       <div class="wiz" style="margin-top:8px">
         <button class="btn" onclick="cmd('tes_av_l')">🧪 Tes Hindar Kiri (Start)</button>
         <button class="btn" onclick="cmd('tes_av_r')">🧪 Tes Hindar Kanan (Balik)</button>
+      </div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Ingin menguji langsung jalur trapesium hindar wall arah berangkat (Kiri) atau pulang (Kanan) tanpa menunggu sensor ultrasonik.<br>
+        <b>💡 Sebaiknya:</b> Tekan setelah mengubah `tout` atau `tpas` untuk melihat hasil putarannya langsung.
       </div>
     </div>
 
@@ -213,14 +295,36 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
       <div class="lbl" style="margin-bottom:6px;color:var(--ac)">📦 Pengaturan Dorong Kotak & Putar 180°</div>
       <div class="row"><span class="lbl">Dorong Ekstra Masuk Kotak (ms)</span><span id="l_tpush" class="val mono">120</span></div>
       <input id="tpush" type="range" min="0" max="600" step="20" oninput="sp('tpush',this.value)">
-      <div class="sub">Tambah waktu jika kotak berhenti sedikit sebelum masuk kotak target.</div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Setelah 3 sensor menyentuh palang hitam, kotak berhenti sedikit sebelum masuk penuh ke area target.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>120 ms</b>. Tambah +40–80 ms jika kotak kurang masuk; kurangi jika terlalu jauh mendorong.
+      </div>
+
       <div class="row" style="margin-top:8px"><span class="lbl">Durasi Mundur Ganjil (ms)</span><span id="l_tmund" class="val mono">620</span></div>
       <input id="tmund" type="range" min="250" max="1500" step="30" oninput="sp('tmund',this.value)">
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Pada hitungan Ganjil (#1), robot mundur kurang jauh atau terlalu jauh sebelum belok ke cabang kiri.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>620 ms</b>. Sesuaikan agar saat berhenti mundur posisi poros roda tepat di depan jalur cabang.
+      </div>
+
       <div class="row" style="margin-top:8px"><span class="lbl">Skala Putar 180° Genap</span><span id="l_mdk" class="val mono">4.44</span></div>
       <input id="mdk" type="range" min="2.50" max="9.00" step="0.10" oninput="sp('mdk',this.value)">
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Pada hitungan Genap (#2), putar balik 180° berhenti terlalu cepat atau kelebihan putaran.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>4.44</b>. Gunakan tombol <b>🔄 Uji Putar 180°</b> di bawah: naikkan jika belum sampai 180°, turunkan jika kebablasan.
+      </div>
       <div class="sub"><button class="btn" style="padding:4px 9px;font-size:11px;margin-top:4px" onclick="cmd('tes180')">🔄 Uji Putar 180° Sekarang</button></div>
-      <label class="chk"><input type="checkbox" id="bcab" checked onchange="sp('bcab',this.checked?1:0)"> <span>Otomatis belok kiri masuk cabang atas setelah mundur Ganjil.</span></label>
-      <label class="chk"><input type="checkbox" id="sfin" checked onchange="sp('sfin',this.checked?1:0)"> <span>Berhenti otomatis tepat di garis Finish setelah misi selesai.</span></label>
+
+      <label class="chk"><input type="checkbox" id="bcab" checked onchange="sp('bcab',this.checked?1:0)"> <span><b>Otomatis belok kiri masuk cabang atas setelah mundur Ganjil</b></span></label>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Menentukan apakah setelah mundur Kotak #1 robot otomatis belok kiri masuk jalur cabang atas.<br>
+        <b>💡 Sebaiknya:</b> <b>Centang (ON)</b> untuk misi challenge standar.
+      </div>
+      <label class="chk"><input type="checkbox" id="sfin" checked onchange="sp('sfin',this.checked?1:0)"> <span><b>Berhenti otomatis tepat di garis Finish setelah misi selesai</b></span></label>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Robot harus berhenti otomatis di zona putih Finish setelah melewati 2 kotak dan 2 wall 30cm.<br>
+        <b>💡 Sebaiknya:</b> <b>Centang (ON)</b> saat lomba penuh; matikan hanya saat tes jalur tanpa Finish.
+      </div>
     </div>
   </div>
 
@@ -228,7 +332,10 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <div id="pn4" class="ctrl hide">
     <div class="card">
       <div class="lbl" style="margin-bottom:6px">💾 Slot Profil Eksperimen (A / B / C)</div>
-      <div class="sub" style="margin-bottom:8px">Simpan beberapa setelan berbeda (misal Profil A Pelan Aman, Profil B Cepat).</div>
+      <div class="opt-note" style="margin-bottom:8px">
+        <b>📌 Dipakai ketika:</b> Ingin menyimpan beberapa resep setelan berbeda (misal Profil A aman &amp; stabil, Profil B cepat).<br>
+        <b>💡 Sebaiknya:</b> Simpan setelan yang sudah stabil ke <b>Profil A</b> terlebih dahulu sebelum bereksperimen di <b>Profil B/C</b>.
+      </div>
       <div id="profList" style="display:flex;flex-direction:column;gap:6px"></div>
     </div>
 
@@ -236,6 +343,10 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
       <div class="row">
         <span class="lbl">🕹 Uji Gerak Manual</span>
         <button id="btnMan" class="btn" style="padding:5px 10px" onclick="toggleMan()">Mode: AUTO</button>
+      </div>
+      <div class="opt-note">
+        <b>📌 Dipakai ketika:</b> Ingin menggerakkan mobil manual seperti RC untuk mengetes dinamo atau mengarahkan mobil ke garis.<br>
+        <b>💡 Sebaiknya:</b> Klik tombol hingga <b>Mode: MANUAL</b> untuk memakai D-Pad, lalu <b>wajib kembalikan ke Mode: AUTO</b> sebelum menekan START.
       </div>
       <div class="dpad">
         <div></div><button class="gbtn" data-m="fwd">▲</button><div></div>
@@ -250,6 +361,10 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <div class="actbar">
     <button class="btn pri" onclick="cmd('save')">💾 Simpan Permanen ke Robot</button>
     <button class="btn no" onclick="if(confirm('Reset ke standar stabil v41?'))cmd('reset')">↺ Reset Standar v41</button>
+  </div>
+  <div class="opt-note wn">
+    <b>📌 Dipakai ketika:</b> Selesai menyetel slider (klik <b>Simpan Permanen</b>) atau ingin mengembalikan semua angka ke standar awal (klik <b>Reset Standar</b>).<br>
+    <b>💡 Sebaiknya:</b> <b>Wajib klik Simpan Permanen</b> agar setelan tersimpan di memori robot dan tidak hilang saat baterai dimatikan.
   </div>
 
   <!-- PANDUAN GEJALA KONTEKSTUAL PER TAB -->
