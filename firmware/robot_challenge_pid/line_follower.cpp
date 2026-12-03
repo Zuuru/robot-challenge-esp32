@@ -332,37 +332,20 @@ void prosesIkutiGaris(unsigned long now) {
   float g[3];
   bacaGelap(g);
 
-  // Guard Persimpangan Tengah Rute Biru (sebelum Kotak 1)
-  if (hitCount == 0 && obstaclePassCount >= 1 && !sedangTikungTajam) {
-    if (g[1] >= 0.38f && g[0] >= 0.30f && g[2] <= 0.10f) {
-      g[0] = 0.0f;
-      mentah[0] = DEADBAND;
-    }
-  }
-
-  // Bias Kanan Halus Persimpangan Tengah Rute Merah (Pulang)
-  if (hitCount == 2 && obstaclePassCount == 1 && !sedangTikungTajam) {
-    if (g[1] >= 0.32f && g[2] >= 0.32f) {
-      g[0] = 0.0f;
-      mentah[0] = DEADBAND;
-    }
-  }
-
   bool semuaPutih = (g[0] < SISI_ON && g[1] < TENGAH_ADA && g[2] < SISI_ON);
   bool semuaHitam = (gelapVal[0] > GELAP_PENUH && gelapVal[1] > GELAP_PENUH && gelapVal[2] > GELAP_PENUH);
 
   updateSisi(g);
 
-  // 4. Deteksi Ketiga Line Sensor Hitam (> 7 cm Stopper Bar) -> Ganjil (Mundur) / Genap (180)
-  bool sedangBelokPulangT = (hitCount == 2 && obstaclePassCount == 1 && (zonaGaris >= ZONA_SENSOR_C || errF > 0.30f));
-  if (semuaHitam && !sedangBelokPulangT && now >= tKebalCrossbar) {
+  // 4. Deteksi Ketiga Line Sensor Hitam (Tanda Khusus / Garis Hitam Tidur)
+  //    Algo Ganjil/Genap ditiadakan: Maju x ms -> Mundur y ms -> Mode Pelan Cari Jalur
+  if (semuaHitam && now >= tKebalCrossbar) {
     if (hitamPenuhSejak == 0) hitamPenuhSejak = now;
     if (now - hitamPenuhSejak >= SEMUA_HITAM_MS) {
       hitamPenuhSejak = 0;
       hitCount++;
-      bool isGanjil = ((hitCount % 2) == 1);
-      setLastMsg("3 Sensor Hitam (#%d) -> %s",
-                 hitCount, isGanjil ? "GANJIL (Dorong & Mundur)" : "GENAP (Dorong & Putar 180)");
+      setLastMsg("Tanda Khusus (#%d): Maju %dms -> Mundur %dms -> Cari Pelan",
+                 hitCount, pushKotakMs, mundurGanjilMs);
       pindahState(ST_PUSH_KOTAK, now);
       return;
     }
@@ -418,8 +401,9 @@ void prosesIkutiGaris(unsigned long now) {
   }
   arahTikung = 0;
 
-  // Pengaman jika tertahan di celah putih terlalu lama (> 650ms tanpa menyentuh sensor manapun)
-  if (semuaPutih && (now - tZonaMulai >= 650)) {
+  // Pengaman jika tertahan di celah putih terlalu lama tanpa menyentuh sensor manapun
+  unsigned long batasPutihMs = (now < modePelanSampai) ? 950UL : 650UL;
+  if (semuaPutih && (now - tZonaMulai >= batasPutihMs)) {
     pindahState(ST_CARI_GARIS, now);
     return;
   }
@@ -460,7 +444,13 @@ void prosesIkutiGaris(unsigned long now) {
     }
   }
 
-  terapkan(keluaran);
+  if (now < modePelanSampai) {
+    subStatusGaris = "PELAN";
+    statusLabelUI  = "CARI JALUR PELAN";
+    terapkan(keluaran, min(POWER_GARIS, POWER_PELAN_DEF));
+  } else {
+    terapkan(keluaran);
+  }
 }
 
 // ============================================================================

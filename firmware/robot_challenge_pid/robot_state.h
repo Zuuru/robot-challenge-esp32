@@ -10,11 +10,8 @@
 enum StateMisi {
   ST_IKUTI_GARIS        = 0,  // Observer 7-Zona + Counter-Steer PD + Early Brake
   ST_CARI_GARIS         = 1,  // Pemulihan garis hilang darurat + rem aktif
-  ST_PUSH_KOTAK         = 2,  // Dorong kotak masuk ke kotak target
-  ST_GANJIL_MUNDUR      = 3,  // Hitungan Ganjil: Mundur lurus dari palang hitam
-  ST_GANJIL_CABANG_KIRI = 4,  // Hitungan Ganjil: Belok kiri masuk cabang rute biru + rem
-  ST_GENAP_MUNDUR_AMAN   = 5,  // Hitungan Genap: Mundur sedikit lepas dari kotak ke-2
-  ST_GENAP_PUTAR_180     = 6,  // Hitungan Genap: Putar balik 180 derajat + rem
+  ST_PUSH_KOTAK         = 2,  // Tanda Khusus (3 sensor hitam): Maju x waktu
+  ST_TANDA_MUNDUR       = 3,  // Tanda Khusus: Mundur lurus y waktu lalu cari pelan
   ST_AVOID_TURN_OUT      = 7,  // Obstacle 30cm: Belok keluar arena (Kiri/Kanan)
   ST_AVOID_OUT_STRAIGHT  = 8,  // Obstacle 30cm: Maju keluar menjauhi kotak
   ST_AVOID_TURN_PARALLEL = 9,  // Obstacle 30cm: Belok sejajar sisi kotak 30cm
@@ -79,6 +76,9 @@ extern int   durasiBelokWall;
 extern int8_t arahHindar;
 extern int   avoidOutMs;
 extern int   avoidPassMs;
+extern float wallSudut1;
+extern float wallSudut2;
+extern float wallSudut3;
 
 extern int   pushKotakMs;
 extern int   mundurGanjilMs;
@@ -110,7 +110,7 @@ extern int   lastPwmL, lastPwmR;
 extern int calMinTmp[3];
 extern int calMaxTmp[3];
 
-extern float distDepan, distKiri;
+extern float distDepan, distKiri, rawDistDepan;
 extern float lastValidDepan, lastValidKiri;
 extern unsigned long tUS, tWallLoop;
 extern int   hitDepan;
@@ -125,6 +125,7 @@ extern unsigned long tKebalHindar;
 extern unsigned long tSelesaiAvoid;
 extern unsigned long tAvoidTotalMulai;
 extern unsigned long finishPutihSejak;
+extern unsigned long modePelanSampai;
 extern bool          avoidLineLeft;
 extern uint8_t       avoidCorners;
 extern uint8_t       cntWallCorner;

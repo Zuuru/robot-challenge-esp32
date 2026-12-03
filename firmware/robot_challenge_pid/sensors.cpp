@@ -74,11 +74,43 @@ float bacaJarak(int trig, int echo, unsigned long timeoutUs) {
   return cm;
 }
 
+static float usHist[3] = {999.0f, 999.0f, 999.0f};
+static uint8_t usHistIdx = 0;
+
+static float median3(float a, float b, float c) {
+  if (a > b) { float t = a; a = b; b = t; }
+  if (b > c) { float t = b; b = c; c = t; }
+  if (a > b) { float t = a; a = b; b = t; }
+  return b;
+}
+
+// Filter tahan-glitch untuk HC-SR04 yang bising (sensor kiri rusak, hanya depan):
+// - Median 3 sampel menolak lonjakan tunggal/timeout sesaat
+// - Jika 1 sampel timeout (999), pertahankan tren valid sebelumnya sebelum drop
 float bacaJarakEMA(int trig, int echo, float prevVal, unsigned long timeoutUs) {
-  float d = bacaJarak(trig, echo, timeoutUs);
-  if (d >= 900.0f) return 999.0f;
+  float raw = bacaJarak(trig, echo, timeoutUs);
+  if (trig == TRIG_DEPAN) rawDistDepan = raw;
+  usHist[usHistIdx] = raw;
+  usHistIdx = (usHistIdx + 1) % 3;
+
+  int validCnt = 0;
+  float sumValid = 0.0f;
+  for (int i = 0; i < 3; i++) {
+    if (usHist[i] < 75.0f) {
+      validCnt++;
+      sumValid += usHist[i];
+    }
+  }
+
+  if (validCnt == 0) return 999.0f;
+  if (raw >= 900.0f && prevVal < 75.0f && validCnt >= 2) {
+    // 1 kali timeout di tengah pembacaan dekat: tahan nilai valid terakhir
+    return prevVal;
+  }
+
+  float d = (validCnt == 3) ? median3(usHist[0], usHist[1], usHist[2]) : (sumValid / validCnt);
   float prevSmooth = (prevVal < 75.0f) ? prevVal : d;
-  return 0.70f * d + 0.30f * prevSmooth;
+  return 0.65f * d + 0.35f * prevSmooth;
 }
 
 bool cekObstacleDepan(unsigned long now) {
@@ -90,9 +122,19 @@ bool cekObstacleDepan(unsigned long now) {
   distDepan = bacaJarakEMA(TRIG_DEPAN, ECHO_DEPAN, lastValidDepan, US_TIMEOUT_DEPAN);
   lastValidDepan = (distDepan < 75.0f) ? distDepan : 999.0f;
 
-  if (distDepan >= 2.0f && distDepan <= batasDepanWall) hitDepan++;
-  else hitDepan = 0;
+  // Kompensasi jarak ancang-ancang berdasarkan kecepatan robot (lebih cepat -> deteksi lebih dini)
+  float extraSpeedCm = constrain((POWER_GARIS - 0.36f) * 15.0f, 0.0f, 6.0f);
+  float batasEfektif = batasDepanWall + extraSpeedCm;
 
+  if (distDepan > 0.5f && distDepan <= batasEfektif) {
+    hitDepan++;
+  } else if (hitDepan > 0) {
+    // Leaky counter: 1 kali miss/noise tidak langsung mereset hitungan ke 0
+    hitDepan--;
+  }
+
+  // Pemicu darurat jika sudah sangat dekat (< 13cm) agar tidak menabrak kotak 30x30cm
+  if (distDepan > 0.5f && distDepan <= 13.0f && hitDepan >= 2) return true;
   return (hitDepan >= 3);
 }
 

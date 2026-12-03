@@ -6,7 +6,6 @@
 #include "wall_follower.h"
 #include "storage_nvs.h"
 
-static bool          p180KeluarGaris   = false;
 static bool          diagKoreksiAktif  = false;
 static unsigned long tDiagKoreksiMulai = 0;
 static uint8_t       diagKoreksiCount  = 0;
@@ -21,9 +20,6 @@ void pindahState(StateMisi next, unsigned long now) {
     putihSejak       = 0;
     hitamPenuhSejak  = 0;
     finishPutihSejak = 0;
-  }
-  if (next == ST_GENAP_PUTAR_180) {
-    p180KeluarGaris = false;
   }
   if (next == ST_AVOID_TURN_OUT) {
     diagKoreksiCount = 0;
@@ -45,6 +41,7 @@ void resetMisiPenuh() {
   arahTerakhir      = 0;
   tKebalCrossbar    = 0;
   tKebalHindar      = millis() + 800;
+  modePelanSampai   = 0;
   statusLabelUI     = "LURUS STABIL";
   pindahState(ST_IKUTI_GARIS, millis());
 }
@@ -62,27 +59,22 @@ void jalankanMisi(unsigned long now) {
       break;
 
     case ST_PUSH_KOTAK: {
-      subStatusGaris = "PUSH ";
-      statusLabelUI  = "DORONG KOTAK";
+      subStatusGaris = "MAJU ";
+      statusLabelUI  = "TANDA: MAJU (X)";
       if (elapsed < (unsigned long)pushKotakMs) {
         jalanLurus();
       } else if (elapsed < (unsigned long)(pushKotakMs + 90)) {
         remR();
       } else {
         stopR();
-        if ((hitCount % 2) == 1) {
-          cabangGanjilKetemu = false;
-          pindahState(ST_GANJIL_MUNDUR, now);
-        } else {
-          pindahState(ST_GENAP_MUNDUR_AMAN, now);
-        }
+        pindahState(ST_TANDA_MUNDUR, now);
       }
       break;
     }
 
-    case ST_GANJIL_MUNDUR: {
+    case ST_TANDA_MUNDUR: {
       subStatusGaris = "MUND ";
-      statusLabelUI  = "MUNDUR GANJIL";
+      statusLabelUI  = "TANDA: MUNDUR (Y)";
       float g[3];
       bacaGelap(g);
 
@@ -94,119 +86,18 @@ void jalankanMisi(unsigned long now) {
       }
       setMotor(-(int)((base + kor) * TRIM_KIRI), -(int)((base - kor) * TRIM_KANAN));
 
-      if (belokCabangGanjil && elapsed > 260 && !cabangGanjilKetemu) {
-        if (g[0] > SISI_ON && g[2] < SISI_OFF) {
-          cabangGanjilKetemu = true;
-          tCabangKetemu      = now;
-        }
-      }
-
-      bool cukupCabang = (cabangGanjilKetemu && (now - tCabangKetemu >= 105));
-      bool cukupWaktu  = (elapsed >= (unsigned long)mundurGanjilMs);
-
-      if (cukupCabang || cukupWaktu) {
+      if (elapsed >= (unsigned long)mundurGanjilMs) {
         remR();
         delay(60);
         stopR();
-        if (belokCabangGanjil) {
-          pindahState(ST_GANJIL_CABANG_KIRI, now);
-        } else {
-          tKebalCrossbar = now + KEBAL_BALIK_MS;
-          pindahState(ST_IKUTI_GARIS, now);
-        }
-      }
-      break;
-    }
-
-    case ST_GANJIL_CABANG_KIRI: {
-      subStatusGaris = "CABNG";
-      statusLabelUI  = "MASUK CABANG KIRI";
-      float g[3];
-      bacaGelap(g);
-      putarTempat(-1);
-
-      bool ketemuCabang = (elapsed >= 200) && (g[1] >= TENGAH_ADA || g[0] >= 0.35f);
-      if (ketemuCabang) {
-        arahTerakhir   = -1;
-        tKebalCrossbar = now + KEBAL_BALIK_MS;
+        tKebalCrossbar  = now + KEBAL_BALIK_MS;
+        modePelanSampai = now + CARI_PELAN_MS_DEF;
+        arahTerakhir    = 0;
         pindahState(ST_IKUTI_GARIS, now);
-        if (g[0] >= 0.35f && g[1] < TENGAH_ADA) zonaGaris = ZONA_SENSOR_A;
-        if (REM_MS > 0) { remSampai = now + max(40UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
-      } else if (elapsed >= 1850) {
-        // Jika baterai sangat lemah sehingga putaran belum sampai garis, lanjutkan dengan Eco Search!
-        arahTerakhir   = -1;
-        tKebalCrossbar = now + KEBAL_BALIK_MS;
-        pindahState(ST_CARI_GARIS, now);
+        zonaGaris       = ZONA_TENGAH_B;
+        setLastMsg("Mundur %dms selesai! Mode pelan mencari jalur (%dms).",
+                   mundurGanjilMs, CARI_PELAN_MS_DEF);
       }
-      break;
-    }
-
-    case ST_GENAP_MUNDUR_AMAN: {
-      subStatusGaris = "AMAN ";
-      statusLabelUI  = "MUNDUR JAGA KOTAK";
-      if (elapsed < MUNDUR_AMAN_180_MS) {
-        int base = max((int)PWM_MIN_GERAK + 14, (int)(SPEED_MAJU * POWER_MANUVER));
-        setMotor(-(int)(base * TRIM_KIRI), -(int)(base * TRIM_KANAN));
-      } else {
-        remR();
-        delay(60);
-        stopR();
-        pindahState(ST_GENAP_PUTAR_180, now);
-      }
-      break;
-    }
-
-    case ST_GENAP_PUTAR_180: {
-      subStatusGaris = "P180 ";
-      statusLabelUI  = "PUTAR 180 DERAJAT";
-      if (elapsed < HENTI_BALIK_MS) { stopR(); break; }
-
-      unsigned long tp = elapsed - HENTI_BALIK_MS;
-      float g[3];
-      bacaGelap(g);
-
-      // Konfirmasi tahap 1: pastikan sensor sudah meninggalkan garis awal dulu
-      if (!p180KeluarGaris) {
-        if ((tp >= 180 && g[0] < 0.08f && g[1] < 0.08f && g[2] < 0.08f) || tp >= 460) {
-          p180KeluarGaris = true;
-        }
-        putarTempat(ARAH_BALIK);
-        break;
-      }
-
-      // Konfirmasi tahap 2: berputar sampai sensor menangkap garis balik (otomatis adaptif baterai lemah!)
-      unsigned long minPutar = max(400UL, (unsigned long)(msSudut(180.0f, ARAH_BALIK) * 0.55f));
-      if (tp < minPutar) {
-        putarTempat(ARAH_BALIK);
-        break;
-      }
-
-      float gLead = (ARAH_BALIK > 0) ? g[2] : g[0];
-      bool ketemu = (g[1] >= TENGAH_ADA) || (gLead >= 0.28f);
-
-      if (ketemu) {
-        arahTerakhir   = ARAH_BALIK;
-        tKebalCrossbar = now + KEBAL_BALIK_MS;
-        tKebalHindar   = now + 1000;
-        setLastMsg("Putar 180 selesai! Melaju pulang di Rute Merah.");
-        pindahState(ST_IKUTI_GARIS, now);
-        if (g[1] < TENGAH_ADA) {
-          zonaGaris = (ARAH_BALIK > 0) ? ZONA_SENSOR_C : ZONA_SENSOR_A;
-        }
-        if (REM_MS > 0) { remSampai = now + max(45UL, (unsigned long)(REM_MS * 75 / 100)); remR(); }
-        break;
-      }
-
-      if (tp >= 2600UL) {
-        // Pengaman baterai lemah ekstrem: lanjutkan pencarian hemat daya ke arah putar 180
-        arahTerakhir   = ARAH_BALIK;
-        tKebalCrossbar = now + KEBAL_BALIK_MS;
-        tKebalHindar   = now + 1000;
-        pindahState(ST_CARI_GARIS, now);
-        break;
-      }
-
-      putarTempat(ARAH_BALIK);
       break;
     }
 
@@ -221,8 +112,7 @@ void jalankanMisi(unsigned long now) {
 
       putarTempat(arahKeluar);
 
-      bool cukupSudut = (elapsed >= msSudut(72.0f, arahKeluar)) && (distDepan > batasDepanWall + 10.0f);
-      if (cukupSudut || elapsed >= 780) {
+      if (elapsed >= msSudut(wallSudut1, arahKeluar)) {
         remR();
         delay(50);
         pindahState(ST_AVOID_OUT_STRAIGHT, millis());
@@ -236,7 +126,7 @@ void jalankanMisi(unsigned long now) {
       if (now - tWallLoop >= WALL_LOOP_MS) {
         tWallLoop = now;
         updateSensorWall();
-        if (distDepan <= batasDepanWall) {
+        if (distDepan > 0.5f && distDepan <= batasDepanWall) {
           pindahState(ST_AVOID_TURN_OUT, now);
           break;
         }
@@ -256,9 +146,13 @@ void jalankanMisi(unsigned long now) {
       int8_t arahMasuk = (arahHindar >= 0) ? -1 : 1;
       subStatusGaris = "AV-TP";
       statusLabelUI  = "SEJAJAR WALL 30CM";
+      if (now - tWallLoop >= WALL_LOOP_MS) {
+        tWallLoop = now;
+        updateSensorWall();
+      }
       putarTempat(arahMasuk);
 
-      if (elapsed >= msSudut(75.0f, arahMasuk)) {
+      if (elapsed >= msSudut(wallSudut2, arahMasuk)) {
         remR();
         delay(45);
         pindahState(ST_AVOID_PASS_PARALLEL, millis());
@@ -267,13 +161,24 @@ void jalankanMisi(unsigned long now) {
     }
 
     case ST_AVOID_PASS_PARALLEL: {
+      int8_t arahKeluar = (arahHindar >= 0) ? 1 : -1;
       subStatusGaris = "AV-PS";
       statusLabelUI  = "LEWATI WALL 30CM";
       float g[3];
       bacaGelap(g);
       if (g[0] <= 0.05f && g[1] <= 0.05f && g[2] <= 0.05f) avoidLineLeft = true;
 
-      setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
+      if (now - tWallLoop >= WALL_LOOP_MS) {
+        tWallLoop = now;
+        updateSensorWall();
+      }
+
+      // Hanya sensor depan: jika menyenggol/menghadap kotak saat sejajar, geser keluar sebentar
+      if (distDepan > 0.5f && distDepan <= batasDepanWall - 2.0f) {
+        putarTempat(arahKeluar);
+      } else {
+        setMotorWallHalus(wallSpeed, wallSpeed, 18.0f);
+      }
 
       if (elapsed > (unsigned long)(avoidPassMs * 65 / 100)) {
         if (g[0] > SISI_ON || g[1] >= TENGAH_ADA || g[2] > SISI_ON) {
@@ -303,7 +208,7 @@ void jalankanMisi(unsigned long now) {
 
       if (diagKoreksiAktif) {
         unsigned long tKor        = now - tDiagKoreksiMulai;
-        unsigned long tPutarBalik = msSudut(48.0f, arahKeluar);
+        unsigned long tPutarBalik = msSudut(wallSudut3 * 0.5f, arahKeluar);
         if (tKor < tPutarBalik) {
           putarTempat(arahKeluar);
         } else if (tKor < tPutarBalik + 400) {
@@ -322,7 +227,7 @@ void jalankanMisi(unsigned long now) {
         break;
       }
 
-      if (elapsed < msSudut(48.0f, arahMasuk)) {
+      if (elapsed < msSudut(wallSudut3, arahMasuk)) {
         putarTempat(arahMasuk);
         break;
       }

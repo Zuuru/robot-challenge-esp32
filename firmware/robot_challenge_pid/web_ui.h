@@ -34,9 +34,18 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
   .lbl{font-weight:600;font-size:12.5px}
   .val{font-weight:700;font-size:13px;color:var(--ac)}
-  .bar-bg{height:6px;background:var(--bd);border-radius:99px;margin-top:6px;overflow:hidden}
-  .bar{height:100%;background:var(--ac);transition:width .12s}
+  .bar-bg{height:7px;background:var(--bd);border-radius:99px;margin-top:6px;overflow:hidden;position:relative}
+  .bar{height:100%;background:var(--ac);transition:width .1s}
   .bar.blk{background:var(--wn)}
+  .bar.act{background:var(--ok)}
+  .bar.rev{background:var(--no)}
+  .tick{position:absolute;top:0;bottom:0;width:2px;background:#ffffff66;z-index:2}
+  .map-tbl{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
+  .map-tbl th,.map-tbl td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left}
+  .map-tbl th{color:var(--mt);font-weight:600}
+  .zrow{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
+  .zcell{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:3px 0;text-align:center;font-size:10px;color:var(--mt);font-weight:700}
+  .zcell.on{background:var(--ac);border-color:var(--ac);color:#fff}
   .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:3px}
   .tab{border:0;background:transparent;color:var(--mt);padding:8px 2px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer}
   .tab.act{background:var(--ac);color:#fff}
@@ -80,7 +89,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
         <span id="bSt" class="pill mono">SIAP</span>
         <span id="bSig" class="pill sig mono">-- ms</span>
       </div>
-      <div class="sub mono">Kotak:#<b id="vHit">0</b>/2 · Wall:#<b id="vObs">0</b>/2 · PWM:<span id="pL">0</span>/<span id="pR">0</span></div>
+      <div class="sub mono">Kotak:#<b id="vHit">0</b>/2 · Wall:#<b id="vObs">0</b>/2 · Zona:<b id="vSub">Z0-TB</b> (<span id="vPos">0.00</span>cm)</div>
     </div>
     <div style="display:flex;align-items:center;gap:7px">
       <button class="info-btn" onclick="openInfo(true)" title="Panduan Tuning">i</button>
@@ -88,36 +97,104 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     </div>
   </div>
 
-  <!-- KARTU STATUS GARIS & ULTRASONIK -->
+  <!-- MAPPING KECEPATAN RODA KIRI & KANAN (TERPISAH & PRESISI) -->
+  <div class="card" style="border-color:#3b82f655">
+    <div class="row" style="margin-bottom:6px">
+      <span class="lbl">⚙️ Mapping Kecepatan Roda (Skala 0–10 &amp; PWM)</span>
+      <span id="wDiff" class="pill mono" style="font-size:10px">BERHENTI</span>
+    </div>
+    <div class="grid2">
+      <div style="background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px">
+        <div class="row"><span class="lbl">Roda Kiri</span><span id="wL_st" class="pill mono" style="font-size:10px">BERHENTI</span></div>
+        <div class="row" style="margin-top:4px">
+          <span id="wL_sc" class="val mono" style="font-size:18px">0.0</span>
+          <span class="sub mono">PWM: <b id="pL">0</b></span>
+        </div>
+        <div class="bar-bg"><div id="wL_bar" class="bar" style="width:0%"></div></div>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px">
+        <div class="row"><span class="lbl">Roda Kanan</span><span id="wR_st" class="pill mono" style="font-size:10px">BERHENTI</span></div>
+        <div class="row" style="margin-top:4px">
+          <span id="wR_sc" class="val mono" style="font-size:18px">0.0</span>
+          <span class="sub mono">PWM: <b id="pR">0</b></span>
+        </div>
+        <div class="bar-bg"><div id="wR_bar" class="bar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:7px">
+      <span class="sub"><b>Rekam Kondisi Jalan</b> (otomatis terisi saat robot jalan)</span>
+      <button class="btn" style="padding:3px 8px;font-size:10.5px" onclick="resetSnap()">Reset</button>
+    </div>
+    <table class="map-tbl mono">
+      <thead><tr><th>Kondisi</th><th>Kiri (0–10)</th><th>Kanan (0–10)</th><th>Keterangan</th></tr></thead>
+      <tbody id="snapBody">
+        <tr><td>Lurus</td><td>-</td><td>-</td><td>Belum terekam</td></tr>
+        <tr><td>Tikung Kiri</td><td>-</td><td>-</td><td>Belum terekam</td></tr>
+        <tr><td>Tikung Kanan</td><td>-</td><td>-</td><td>Belum terekam</td></tr>
+        <tr><td>Cari / Hindar</td><td>-</td><td>-</td><td>Belum terekam</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- MAPPING SENSOR LINE FOLLOWER (SENSITIVITAS, MENTAH, ADC, 7-ZONA) -->
   <div class="grid3">
     <div class="card">
-      <div class="row"><span class="lbl">Kiri</span><span id="g0" class="val mono">0%</span></div>
-      <div class="bar-bg"><div id="b0" class="bar" style="width:0%"></div></div>
-      <div class="sub" id="t0">PUTIH</div>
+      <div class="row"><span class="lbl">Kiri (A)</span><span id="g0" class="val mono">0%</span></div>
+      <div class="bar-bg"><div class="tick" style="left:12%" title="Ambang Aktif 12%"></div><div class="tick" style="left:58%" title="Pekat 58%"></div><div id="b0" class="bar" style="width:0%"></div></div>
+      <div class="sub" id="t0" style="font-weight:700">PUTIH</div>
+      <div class="sub mono" style="font-size:10px">Mentah:<b id="m0">0%</b> · ADC:<b id="a0">0</b></div>
+      <div class="sub mono" style="font-size:9.5px" id="c0">W:- B:-</div>
     </div>
     <div class="card">
-      <div class="row"><span class="lbl">Tengah</span><span id="g1" class="val mono">0%</span></div>
-      <div class="bar-bg"><div id="b1" class="bar" style="width:0%"></div></div>
-      <div class="sub" id="t1">PUTIH</div>
+      <div class="row"><span class="lbl">Tengah (B)</span><span id="g1" class="val mono">0%</span></div>
+      <div class="bar-bg"><div class="tick" style="left:14%" title="Ambang Aktif 14%"></div><div class="tick" style="left:58%" title="Pekat 58%"></div><div id="b1" class="bar" style="width:0%"></div></div>
+      <div class="sub" id="t1" style="font-weight:700">PUTIH</div>
+      <div class="sub mono" style="font-size:10px">Mentah:<b id="m1">0%</b> · ADC:<b id="a1">0</b></div>
+      <div class="sub mono" style="font-size:9.5px" id="c1">W:- B:-</div>
     </div>
     <div class="card">
-      <div class="row"><span class="lbl">Kanan</span><span id="g2" class="val mono">0%</span></div>
-      <div class="bar-bg"><div id="b2" class="bar" style="width:0%"></div></div>
-      <div class="sub" id="t2">PUTIH</div>
+      <div class="row"><span class="lbl">Kanan (C)</span><span id="g2" class="val mono">0%</span></div>
+      <div class="bar-bg"><div class="tick" style="left:12%" title="Ambang Aktif 12%"></div><div class="tick" style="left:58%" title="Pekat 58%"></div><div id="b2" class="bar" style="width:0%"></div></div>
+      <div class="sub" id="t2" style="font-weight:700">PUTIH</div>
+      <div class="sub mono" style="font-size:10px">Mentah:<b id="m2">0%</b> · ADC:<b id="a2">0</b></div>
+      <div class="sub mono" style="font-size:9.5px" id="c2">W:- B:-</div>
     </div>
   </div>
 
+  <!-- PETA POSISI GARIS 7-ZONA -->
+  <div class="card" style="padding:8px 11px">
+    <div class="row"><span class="lbl">Peta Posisi Garis 7-Zona</span><span class="sub mono">Deadband:14% | Aktif Sisi:12% Tengah:14%</span></div>
+    <div class="zrow mono" id="zRow">
+      <div class="zcell" data-z="-3">-3 LK</div>
+      <div class="zcell" data-z="-2">-2 SA</div>
+      <div class="zcell" data-z="-1">-1 CA</div>
+      <div class="zcell on" data-z="0">0 TB</div>
+      <div class="zcell" data-z="1">+1 CB</div>
+      <div class="zcell" data-z="2">+2 SC</div>
+      <div class="zcell" data-z="3">+3 RK</div>
+    </div>
+  </div>
+
+  <!-- MAPPING SENSOR ULTRASONIK (SENSITIVITAS & HIT) -->
   <div class="grid2">
-    <div class="card"><div class="row"><span class="lbl">Sensor Depan</span><span id="vUD" class="val mono">-</span></div></div>
-    <div class="card"><div class="row"><span class="lbl">Sensor Kiri (Off)</span><span id="vUK" class="val mono" style="color:var(--mt)">BYPASS</span></div></div>
+    <div class="card">
+      <div class="row"><span class="lbl">Ultrasonik Depan</span><span id="vUD" class="val mono">-</span></div>
+      <div class="bar-bg"><div id="uTick" class="tick" style="left:40%"></div><div id="uBar" class="bar" style="width:0%"></div></div>
+      <div class="sub mono" style="font-size:10.5px;margin-top:4px">Mentah:<b id="vUDR">-</b> · Batas:<b id="vUB">20.0</b>cm</div>
+      <div class="sub mono" style="font-size:10.5px">Hit:<b id="vUH">0</b>/3 · <b id="vUSt">AMAN</b></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lbl">Ultrasonik Kiri</span><span id="vUK" class="val mono" style="color:var(--mt)">BYPASS</span></div>
+      <div class="sub" style="margin-top:6px">Sensor fisik kiri dinonaktifkan (bypass) agar tidak memblokir pembacaan.</div>
+    </div>
   </div>
 
   <details>
-    <summary style="color:var(--ac);font-weight:600">📖 Cara Membaca Angka Sensor di Atas (Klik untuk buka) <span>▾</span></summary>
+    <summary style="color:var(--ac);font-weight:600">📖 Cara Membaca Mapping Sensor &amp; Roda (Klik untuk buka) <span>▾</span></summary>
     <ul class="guide">
-      <li><b>Kiri / Tengah / Kanan (0%–100%):</b> Seberapa gelap lantai di bawah sensor. <b>0%–15% = Putih</b>, <b>&gt;60% (kuning) = Garis Hitam</b>.</li>
-      <li><b>Sensor Depan:</b> Jarak hidung mobil ke dinding/box di depan. <b>LAPANG</b> berarti tidak ada halangan dekat.</li>
-      <li><b>PWM (Kiri/Kanan):</b> Tenaga putaran motor saat ini (positif = maju, negatif = mundur, 0 = diam).</li>
+      <li><b>Kecepatan Roda (Skala 0–10):</b> <b>0.0 = Berhenti total</b>, <b>3.0 &amp; 5.0 = Keduanya bergerak</b> (kiri lebih pelan, kanan lebih cepat), negatif = mundur. PWM asli (0–255) juga ditampilkan di sebelahnya.</li>
+      <li><b>Sensor Garis (Kiri/Tengah/Kanan):</b> Angka besar = <b>Gelap Aktif (%)</b> setelah deadband. <b>Mentah (%)</b> = pembacaan sebelum deadband 14%. Garis putih di bar menandai ambang aktif (<b>12%/14%</b>) dan garis pekat (<b>58%</b>).</li>
+      <li><b>Ultrasonik Depan:</b> Menampilkan jarak terfilter &amp; jarak mentah. Deteksi memicu hindar setelah <b>Hit = 3/3</b> di bawah batas efektif (atau darurat <b>&lt;13 cm</b> pada 2/3 hit).</li>
       <li><b>Kotak &amp; Wall (#0/2):</b> Penghitung kotak yang sudah didorong dan wall 30cm yang dilewati. Klik <b>↺ Ulang Misi (0)</b> untuk mengulang hitungan dari 0.</li>
     </ul>
   </details>
@@ -252,26 +329,32 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
   <div id="pn3" class="ctrl hide">
     <div class="card">
       <div class="lbl" style="margin-bottom:6px;color:var(--wn)">🧱 Pengaturan Hindar Wall Merah (30 cm)</div>
-      <div class="sub" style="margin-bottom:8px">Trapesium US Depan (tanpa US Kiri): berangkat belok <b>KIRI</b> luar arena, balik belok <b>KANAN</b> luar arena.</div>
-      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><div class="step"><button onclick="step('bdp',-0.5)">-</button><span id="l_bdp" class="mono">18.0</span><button onclick="step('bdp',0.5)">+</button></div></div>
+      <div class="sub" style="margin-bottom:8px">Pola Kotak 90°: <b>Belok 90° Keluar → Maju → Belok 90° Sejajar → Maju → Belok 90° Kembali → Maju Cari Garis</b>.</div>
+      <div class="row"><span class="lbl">Jarak Mulai Belok Depan (cm)</span><div class="step"><button onclick="step('bdp',-0.5)">-</button><span id="l_bdp" class="mono">20.0</span><button onclick="step('bdp',0.5)">+</button></div></div>
       <input id="bdp" type="range" min="10" max="32" step="0.5" oninput="sp('bdp',this.value)">
       <div class="opt-note wn">
-        <b>📌 Dipakai ketika:</b> Hidung robot menabrak atau menyerempet sudut depan wall 30cm karena telat belok, atau belok terlalu jauh.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>18.0 cm</b>. Naikkan ke <b>20–24 cm</b> bila menyerempet depan wall; turunkan ke <b>14–16 cm</b> bila terlalu cepat menghindar.
+        <b>📌 Dipakai ketika:</b> Hidung robot menabrak atau menyerempet sudut depan wall 30x30cm karena telat belok, atau belok terlalu jauh (otomatis kompensasi kecepatan).<br>
+        <b>💡 Sebaiknya:</b> Standar <b>20.0 cm</b>. Naikkan ke <b>21–24 cm</b> bila masih terlalu dekat dengan wall; turunkan ke <b>16–18 cm</b> bila terlalu cepat menghindar.
       </div>
 
-      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Buka Keluar Arena (ms)</span><div class="step"><button onclick="step('tout',-20)">-</button><span id="l_tout" class="mono">620</span><button onclick="step('tout',20)">+</button></div></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Sudut Belok 1: Keluar Arena (°)</span><div class="step"><button onclick="step('ws1',-5)">-</button><span id="l_ws1" class="mono">90</span><button onclick="step('ws1',5)">+</button></div></div>
+      <input id="ws1" type="range" min="30" max="135" step="5" oninput="sp('ws1',this.value)">
+
+      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Maju 1: Buka Jalur (ms)</span><div class="step"><button onclick="step('tout',-20)">-</button><span id="l_tout" class="mono">680</span><button onclick="step('tout',20)">+</button></div></div>
       <input id="tout" type="range" min="250" max="1500" step="20" oninput="sp('tout',this.value)">
-      <div class="opt-note wn">
-        <b>📌 Dipakai ketika:</b> Bodi samping robot menyerempet sisi wall 30cm atau bukaan trapesium terlalu lebar ke luar arena.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>620 ms</b>. Tambah +40–80 ms bila menyenggol sisi wall; kurangi -40–60 ms bila terlalu melebar.
-      </div>
 
-      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Lurus Lewati Wall 30cm (ms)</span><div class="step"><button onclick="step('tpas',-25)">-</button><span id="l_tpas" class="mono">950</span><button onclick="step('tpas',25)">+</button></div></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Sudut Belok 2: Sejajar Wall (°)</span><div class="step"><button onclick="step('ws2',-5)">-</button><span id="l_ws2" class="mono">90</span><button onclick="step('ws2',5)">+</button></div></div>
+      <input id="ws2" type="range" min="30" max="135" step="5" oninput="sp('ws2',this.value)">
+
+      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Maju 2: Lewati Wall 30cm (ms)</span><div class="step"><button onclick="step('tpas',-25)">-</button><span id="l_tpas" class="mono">1350</span><button onclick="step('tpas',25)">+</button></div></div>
       <input id="tpas" type="range" min="400" max="2200" step="25" oninput="sp('tpas',this.value)">
+
+      <div class="row" style="margin-top:8px"><span class="lbl">Sudut Belok 3: Kembali Cari Garis (°)</span><div class="step"><button onclick="step('ws3',-5)">-</button><span id="l_ws3" class="mono">90</span><button onclick="step('ws3',5)">+</button></div></div>
+      <input id="ws3" type="range" min="30" max="135" step="5" oninput="sp('ws3',this.value)">
       <div class="opt-note wn">
-        <b>📌 Dipakai ketika:</b> Saat serong masuk kembali ke garis, roda belakang masih menyenggol sisi belakang wall 30cm.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>950 ms</b>. Naikkan ke <b>1050–1200 ms</b> bila menyenggol belakang wall; turunkan bila terlalu jauh melewati wall.
+        <b>💡 Tips Tuning Sudut &amp; Durasi Wall:</b><br>
+        • Default ketiga sudut adalah <b>90°</b>. Jika baterai lemah dan putaran kurang dari 90°, naikkan ke <b>95–110°</b> (atau jika kebablasan, turunkan ke <b>75–85°</b>).<br>
+        • Sesuaikan <b>Durasi Maju 1 (tout)</b> agar jarak aman dari sisi kotak, dan <b>Durasi Maju 2 (tpas)</b> agar bodi belakang melewati kotak 30cm sebelum belok ke-3.
       </div>
 
       <div class="row" style="margin-top:8px"><span class="lbl">Kecepatan Manuver Hindar</span><div class="step"><button onclick="step('wspd',-2)">-</button><span id="l_wspd" class="mono">78</span><button onclick="step('wspd',2)">+</button></div></div>
@@ -292,33 +375,28 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(
     </div>
 
     <div class="card">
-      <div class="lbl" style="margin-bottom:6px;color:var(--ac)">📦 Pengaturan Dorong Kotak & Putar 180°</div>
-      <div class="row"><span class="lbl">Dorong Ekstra Masuk Kotak (ms)</span><span id="l_tpush" class="val mono">120</span></div>
+      <div class="lbl" style="margin-bottom:6px;color:var(--ac)">⬛ Pengaturan Tanda Khusus (3 Sensor Hitam)</div>
+      <div class="sub" style="margin-bottom:8px">Algo Ganjil/Genap dinonaktifkan: saat 3 sensor hitam, robot maju (x) → mundur (y) → kecepatan terpelan cari jalur.</div>
+      <div class="row"><span class="lbl">Durasi Maju Tanda Khusus / x (ms)</span><span id="l_tpush" class="val mono">120</span></div>
       <input id="tpush" type="range" min="0" max="600" step="20" oninput="sp('tpush',this.value)">
       <div class="opt-note">
-        <b>📌 Dipakai ketika:</b> Setelah 3 sensor menyentuh palang hitam, kotak berhenti sedikit sebelum masuk penuh ke area target.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>120 ms</b>. Tambah +40–80 ms jika kotak kurang masuk; kurangi jika terlalu jauh mendorong.
+        <b>📌 Dipakai ketika:</b> Setelah 3 sensor menyentuh garis hitam tidur, robot perlu maju sebentar sebelum mundur.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>120 ms</b>. Sesuaikan durasi maju (x) sebelum fase mundur dimulai.
       </div>
 
-      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Mundur Ganjil (ms)</span><span id="l_tmund" class="val mono">620</span></div>
+      <div class="row" style="margin-top:8px"><span class="lbl">Durasi Mundur Tanda Khusus / y (ms)</span><span id="l_tmund" class="val mono">620</span></div>
       <input id="tmund" type="range" min="250" max="1500" step="30" oninput="sp('tmund',this.value)">
       <div class="opt-note">
-        <b>📌 Dipakai ketika:</b> Pada hitungan Ganjil (#1), robot mundur kurang jauh atau terlalu jauh sebelum belok ke cabang kiri.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>620 ms</b>. Sesuaikan agar saat berhenti mundur posisi poros roda tepat di depan jalur cabang.
+        <b>📌 Dipakai ketika:</b> Robot mundur (y) setelah tanda khusus sebelum masuk mode kecepatan terpelan untuk mencari jalur belok atau lurus.<br>
+        <b>💡 Sebaiknya:</b> Standar <b>620 ms</b>. Sesuaikan agar saat berhenti mundur posisi sensor siap mencari jalur berikutnya dengan pelan.
       </div>
 
-      <div class="row" style="margin-top:8px"><span class="lbl">Skala Putar 180° Genap</span><span id="l_mdk" class="val mono">4.44</span></div>
-      <input id="mdk" type="range" min="2.50" max="9.00" step="0.10" oninput="sp('mdk',this.value)">
-      <div class="opt-note">
-        <b>📌 Dipakai ketika:</b> Pada hitungan Genap (#2), putar balik 180° berhenti terlalu cepat atau kelebihan putaran.<br>
-        <b>💡 Sebaiknya:</b> Standar <b>4.44</b>. Gunakan tombol <b>🔄 Uji Putar 180°</b> di bawah: naikkan jika belum sampai 180°, turunkan jika kebablasan.
-      </div>
-      <div class="sub"><button class="btn" style="padding:4px 9px;font-size:11px;margin-top:4px" onclick="cmd('tes180')">🔄 Uji Putar 180° Sekarang</button></div>
+      <div class="sub"><button class="btn" style="padding:4px 9px;font-size:11px;margin-top:4px" onclick="cmd('tes180')">🧪 Uji Maju (x) → Mundur (y) → Cari Pelan</button></div>
 
-      <label class="chk"><input type="checkbox" id="bcab" checked onchange="sp('bcab',this.checked?1:0)"> <span><b>Otomatis belok kiri masuk cabang atas setelah mundur Ganjil</b></span></label>
-      <div class="opt-note">
-        <b>📌 Dipakai ketika:</b> Menentukan apakah setelah mundur Kotak #1 robot otomatis belok kiri masuk jalur cabang atas.<br>
-        <b>💡 Sebaiknya:</b> <b>Centang (ON)</b> untuk misi challenge standar.
+      <div style="display:none">
+        <input id="mdk" type="range" min="2.50" max="9.00" step="0.10" oninput="sp('mdk',this.value)">
+        <span id="l_mdk">4.44</span>
+        <input type="checkbox" id="bcab" checked onchange="sp('bcab',this.checked?1:0)">
       </div>
       <label class="chk"><input type="checkbox" id="sfin" checked onchange="sp('sfin',this.checked?1:0)"> <span><b>Berhenti otomatis tepat di garis Finish setelah misi selesai</b></span></label>
       <div class="opt-note">
@@ -468,6 +546,53 @@ async function fetchJSON(url, opts={}, timeoutMs=1500, retries=0){
   }
 }
 
+const snap={lurus:null,kiri:null,kanan:null,cari:null};
+function pwmToScale(p){ return (p/255*10).toFixed(1); }
+function wheelNote(l,r){
+  if(l===0 && r===0) return 'Keduanya Berhenti';
+  if(l===0 && r>0) return 'Kiri Berhenti, Kanan Jalan';
+  if(r===0 && l>0) return 'Kanan Berhenti, Kiri Jalan';
+  if(l<0 && r>0) return 'Pivot Kiri (Kiri Mundur)';
+  if(r<0 && l>0) return 'Pivot Kanan (Kanan Mundur)';
+  if(l<0 && r<0) return 'Keduanya Mundur';
+  if(Math.abs(l-r)<=12) return 'Keduanya Jalan Seimbang';
+  return (l<r)?'Belok Kiri (Keduanya Jalan)':'Belok Kanan (Keduanya Jalan)';
+}
+function renderSnap(){
+  const rows=[
+    ['Lurus',snap.lurus],
+    ['Tikung Kiri',snap.kiri],
+    ['Tikung Kanan',snap.kanan],
+    ['Cari / Hindar',snap.cari]
+  ];
+  document.getElementById('snapBody').innerHTML=rows.map(([nm,v])=>{
+    if(!v) return `<tr><td>${nm}</td><td>-</td><td>-</td><td style="color:var(--mt)">Belum terekam</td></tr>`;
+    return `<tr><td><b>${nm}</b></td><td><b>${pwmToScale(v.l)}</b> (${v.l})</td><td><b>${pwmToScale(v.r)}</b> (${v.r})</td><td>${wheelNote(v.l,v.r)}</td></tr>`;
+  }).join('');
+}
+function resetSnap(){ snap.lurus=snap.kiri=snap.kanan=snap.cari=null; renderSnap(); }
+
+function updateWheelUI(side, pwm){
+  const sc=pwmToScale(pwm);
+  const stEl=document.getElementById('w'+side+'_st');
+  const scEl=document.getElementById('w'+side+'_sc');
+  const barEl=document.getElementById('w'+side+'_bar');
+  document.getElementById('p'+side).textContent=pwm;
+  scEl.textContent=sc;
+  const pct=Math.min(100, Math.round(Math.abs(pwm)/255*100));
+  barEl.style.width=pct+'%';
+  if(pwm===0){
+    stEl.textContent='BERHENTI'; stEl.style.color='var(--mt)';
+    barEl.className='bar';
+  }else if(pwm>0){
+    stEl.textContent='MAJU'; stEl.style.color='var(--ok)';
+    barEl.className='bar act';
+  }else{
+    stEl.textContent='MUNDUR'; stEl.style.color='var(--no)';
+    barEl.className='bar rev';
+  }
+}
+
 function applyStatus(d){
   isRun=!!d.run; isMan=!!d.man;
   document.getElementById('dot').className='dot'+(isRun?' on':'');
@@ -477,19 +602,83 @@ function applyStatus(d){
   document.getElementById('bSt').textContent=isMan?'MANUAL':d.st;
   document.getElementById('vHit').textContent=d.hit;
   document.getElementById('vObs').textContent=d.obs;
-  document.getElementById('pL').textContent=d.pl;
-  document.getElementById('pR').textContent=d.pr;
+  document.getElementById('vSub').textContent=d.sub||'-';
+  document.getElementById('vPos').textContent=(d.pos!==undefined)?d.pos.toFixed(2):'0.00';
   document.getElementById('msgBar').textContent=d.msg;
   document.getElementById('btnMan').textContent='Mode: '+(isMan?'MANUAL':'AUTO');
 
+  updateWheelUI('L', d.pl);
+  updateWheelUI('R', d.pr);
+  const wd=document.getElementById('wDiff');
+  wd.textContent=wheelNote(d.pl, d.pr);
+
+  if(isRun && !isMan && (d.pl!==0 || d.pr!==0)){
+    const stU=(d.st||'').toUpperCase();
+    const rec={l:d.pl, r:d.pr};
+    if(stU.includes('CARI') || stU.includes('HINDAR') || stU.includes('WALL') || stU.includes('MUNDUR')){
+      snap.cari=rec;
+    }else if((d.zn!==undefined && d.zn<=-2) || stU.includes('KIRI')){
+      snap.kiri=rec;
+    }else if((d.zn!==undefined && d.zn>=2) || stU.includes('KANAN')){
+      snap.kanan=rec;
+    }else if(d.zn===0 || stU.includes('TENGAH')){
+      snap.lurus=rec;
+    }
+    renderSnap();
+  }
+
+  const thr=[12,14,12];
   for(let i=0;i<3;i++){
     const v=d.g[i];
+    const m=(d.m&&d.m[i]!==undefined)?d.m[i]:v;
+    const adc=(d.adc&&d.adc[i]!==undefined)?d.adc[i]:0;
     document.getElementById('g'+i).textContent=v+'%';
+    document.getElementById('m'+i).textContent=m+'%';
+    document.getElementById('a'+i).textContent=adc;
     const brEl=document.getElementById('b'+i);
-    brEl.style.width=v+'%'; brEl.className='bar'+(v>60?' blk':'');
-    document.getElementById('t'+i).textContent=v>60?'GARIS HITAM':'PUTIH';
+    brEl.style.width=v+'%';
+    const tEl=document.getElementById('t'+i);
+    if(v>=58){
+      brEl.className='bar blk'; tEl.textContent='PEKAT (>58%)'; tEl.style.color='var(--wn)';
+    }else if(v>=thr[i]){
+      brEl.className='bar act'; tEl.textContent='AKTIF (>'+thr[i]+'%)'; tEl.style.color='var(--ok)';
+    }else if(m>=14){
+      brEl.className='bar'; tEl.textContent='TEPI TIPIS'; tEl.style.color='var(--ac)';
+    }else{
+      brEl.className='bar'; tEl.textContent='PUTIH (<14%)'; tEl.style.color='var(--mt)';
+    }
   }
-  document.getElementById('vUD').textContent=d.ud>=900?'LAPANG':d.ud.toFixed(1)+' cm';
+
+  if(d.zn!==undefined){
+    document.querySelectorAll('#zRow .zcell').forEach(el=>{
+      el.classList.toggle('on', parseInt(el.dataset.z,10)===d.zn);
+    });
+  }
+
+  const ud=d.ud, udr=(d.udr!==undefined)?d.udr:ud, ub=(d.ub!==undefined)?d.ub:20.0, uh=(d.uh!==undefined)?d.uh:0;
+  document.getElementById('vUD').textContent=ud>=900?'LAPANG':ud.toFixed(1)+' cm';
+  document.getElementById('vUDR').textContent=udr>=900?'TIMEOUT':udr.toFixed(1)+'cm';
+  document.getElementById('vUB').textContent=ub.toFixed(1);
+  document.getElementById('vUH').textContent=uh;
+  document.getElementById('uTick').style.left=Math.max(2, Math.min(98, Math.round((1 - Math.min(ub,50)/50)*100)))+'%';
+  const uBar=document.getElementById('uBar');
+  const uSt=document.getElementById('vUSt');
+  if(ud>=900){
+    uBar.style.width='0%'; uBar.className='bar';
+    uSt.textContent='AMAN'; uSt.style.color='var(--mt)';
+  }else{
+    const prox=Math.max(5, Math.min(100, Math.round((1 - Math.min(ud,50)/50)*100)));
+    uBar.style.width=prox+'%';
+    if(ud<=13.0){
+      uBar.className='bar rev'; uSt.textContent='DARURAT <13cm'; uSt.style.color='var(--no)';
+    }else if(uh>=3){
+      uBar.className='bar blk'; uSt.textContent='PICU HINDAR!'; uSt.style.color='var(--wn)';
+    }else if(ud<=ub){
+      uBar.className='bar act'; uSt.textContent='TERDETEKSI'; uSt.style.color='var(--ok)';
+    }else{
+      uBar.className='bar'; uSt.textContent='JAUH'; uSt.style.color='var(--ac)';
+    }
+  }
   document.getElementById('vUK').textContent=d.uk>=900?'BYPASS':d.uk.toFixed(1)+' cm';
 
   if(d.rev && d.rev!==curRev){
@@ -501,13 +690,19 @@ async function loadConfig(){
   try{
     const c=await fetchJSON('/config',{},2000,1);
     curRev=c.rev;
-    ['pw','bal','kp','kd','kt','lu','dl','rm','mkf','bdp','tout','tpas','wspd','tpush','tmund','mdk'].forEach(k=>{
+    ['pw','bal','kp','kd','kt','lu','dl','rm','mkf','bdp','tout','tpas','ws1','ws2','ws3','wspd','tpush','tmund','mdk'].forEach(k=>{
       if(c[k]!==undefined){
         const el=document.getElementById(k); if(el)el.value=c[k];
         const lb=document.getElementById('l_'+k); if(lb)lb.textContent=c[k];
       }
     });
     ['lr','mt','bcab','sfin'].forEach(k=>{if(c[k]!==undefined){const el=document.getElementById(k);if(el)el.checked=!!c[k];}});
+    if(c.cw && c.cb){
+      for(let i=0;i<3;i++){
+        const el=document.getElementById('c'+i);
+        if(el) el.textContent='W:'+c.cw[i]+' B:'+c.cb[i];
+      }
+    }
     if(c.prof){
       document.getElementById('profList').innerHTML=['A','B','C'].map((s,idx)=>{
         const ada=!!c.prof[idx];

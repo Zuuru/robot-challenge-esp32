@@ -46,6 +46,9 @@ int   durasiBelokWall  = DURASI_BELOK_WALL_DEF;
 int8_t arahHindar      = -1;
 int   avoidOutMs       = AVOID_OUT_MS_DEF;
 int   avoidPassMs      = AVOID_PASS_MS_DEF;
+float wallSudut1       = WALL_SUDUT1_DEF;
+float wallSudut2       = WALL_SUDUT2_DEF;
+float wallSudut3       = WALL_SUDUT3_DEF;
 
 // ---------- Variabel Misi Challenge ----------
 int   pushKotakMs       = PUSH_KOTAK_MS_DEF;
@@ -78,7 +81,7 @@ int   lastPwmL = 0, lastPwmR = 0;
 int calMinTmp[3] = {4095, 4095, 4095};
 int calMaxTmp[3] = {0, 0, 0};
 
-float distDepan = 999.0f, distKiri = 999.0f;
+float distDepan = 999.0f, distKiri = 999.0f, rawDistDepan = 999.0f;
 float lastValidDepan = 50.0f, lastValidKiri = SETPOINT_WALL_DEF;
 unsigned long tUS = 0, tWallLoop = 0;
 int   hitDepan = 0;
@@ -93,6 +96,7 @@ unsigned long tKebalHindar       = 0;
 unsigned long tSelesaiAvoid      = 0;
 unsigned long tAvoidTotalMulai   = 0;
 unsigned long finishPutihSejak   = 0;
+unsigned long modePelanSampai    = 0;
 bool          avoidLineLeft      = false;
 uint8_t       avoidCorners       = 0;
 uint8_t       cntWallCorner      = 0;

@@ -105,27 +105,32 @@
 #define BALIK_MAKS_FRAKSI 1.60f
 #define KEBAL_BALIK_MS    1100
 
-// ---------- Parameter Wall Follower PID (Obstacle Merah 30cm - Default Profil A) ----------
+// ---------- Parameter Wall Follower PID (Obstacle Merah 30x30cm - Default Profil A) ----------
 #define WALL_SPEED_DEF        78
 #define KP_WALL_DEF           1.20f
 #define KI_WALL_DEF           0.001f
 #define KD_WALL_DEF           0.40f
 #define SETPOINT_WALL_DEF     15.0f
-#define BATAS_DEPAN_WALL_DEF  18.0f
+#define BATAS_DEPAN_WALL_DEF  20.0f
 #define FAKTOR_DALAM_WALL_DEF 0.72f
 #define CLEARANCE_WALL_MS     95
 #define DURASI_BELOK_WALL_DEF 680
-#define AVOID_OUT_MS_DEF      620
-#define AVOID_PASS_MS_DEF     950
+#define AVOID_OUT_MS_DEF      680
+#define AVOID_PASS_MS_DEF     1350
+#define WALL_SUDUT1_DEF       90.0f
+#define WALL_SUDUT2_DEF       90.0f
+#define WALL_SUDUT3_DEF       90.0f
 #define WALL_LOOP_MS          25
 
-#define US_MS                 50
+#define US_MS                 35
 #define US_TIMEOUT_DEPAN      3500UL
 #define US_TIMEOUT_WALL       4500UL
 
-// ---------- Parameter Misi Dorong Kotak & Ganjil/Genap ----------
+// ---------- Parameter Misi Tanda Khusus (Garis Hitam Tidur -> Maju x, Mundur y, Cari Pelan) ----------
 #define PUSH_KOTAK_MS_DEF     120
 #define MUNDUR_GANJIL_MS_DEF  620
+#define POWER_PELAN_DEF       0.24f
+#define CARI_PELAN_MS_DEF     2800
 #define MUNDUR_AMAN_180_MS    250
 
 // ---------- WiFi & Keamanan Manual ----------

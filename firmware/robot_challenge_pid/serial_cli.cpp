@@ -31,11 +31,11 @@ void tampilSetelan() {
                 LUAR_TIKUN, DALAM_TIKUN, REM_MS);
   Serial.printf("Wall 30cm    : BatasDepan=%.1fcm | BukaKeluar(tout)=%dms | LewatWall(tpas)=%dms | Speed=%d\n",
                 batasDepanWall, avoidOutMs, avoidPassMs, wallSpeed);
-  Serial.printf("Misi Kotak   : Push=%dms | MundurGanjil=%dms | 180=%lums\n",
-                pushKotakMs, mundurGanjilMs, msSudut(180.0f, ARAH_BALIK));
+  Serial.printf("Misi Tanda   : Maju(x)=%dms | Mundur(y)=%dms | ModePelan=%.2f (%dms)\n",
+                pushKotakMs, mundurGanjilMs, POWER_PELAN_DEF, CARI_PELAN_MS_DEF);
   Serial.println(F("Shortcut v41 : [Spasi]=Run/Stop | n=Kalib 6d | p=Cek Garis | s=Cek US"));
   Serial.println(F("               t=Tes Lurus 2d | q/e=Balans | z/x=Power | 1/2=Kp | 7/8=Kd"));
-  Serial.println(F("               a/d=LuarTikun | j/l=DalamTikun | c/v=Rem | u=Tes180 | w=Debug"));
+  Serial.println(F("               a/d=LuarTikun | j/l=DalamTikun | c/v=Rem | u=TesTanda | w=Debug"));
   Serial.println(F("=============================================================\n"));
 }
 
@@ -102,8 +102,8 @@ void cekSerial() {
       setLastMsg("MIN_KANAN_FAKTOR = %.2f", MIN_KANAN_FAKTOR);
     } else if (c == 'u' || c == 'U') {
       robotAktif = true;
-      pindahState(ST_GENAP_PUTAR_180, now);
-      setLastMsg("Tes Putar 180 derajat.");
+      pindahState(ST_PUSH_KOTAK, now);
+      setLastMsg("Tes Tanda Khusus: Maju %dms -> Mundur %dms -> Cari Pelan.", pushKotakMs, mundurGanjilMs);
     } else if (c == 'm' || c == 'M') {
       simpanSemuaKeFlash();
     } else if (c == 'r' || c == 'R') {
